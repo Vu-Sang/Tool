@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>FB Auto Group & Post Pro</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <div class="header" style="display: flex; justify-content: space-between; align-items: center;">
+      <div class="logo-area">
+        <svg class="header-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M17 2H14C12.6739 2 11.4021 2.52678 10.4645 3.46447C9.52678 4.40215 9 5.67392 9 7V10H6V14H9V22H13V14H16L17 10H13V7C13 6.73478 13.1054 6.48043 13.2929 6.29289C13.4804 6.10536 13.7348 6 14 6H17V2Z" fill="currentColor"/>
+        </svg>
+        <div>
+          <h1>FB Auto Post Pro</h1>
+          <p>Tự động đăng bài & tham gia nhóm thông minh</p>
+        </div>
+      </div>
+      <button id="btnOpenInTab" class="btn-secondary" style="padding: 6px 12px; display: flex; align-items: center; gap: 6px; font-size: 11px; margin-top: -4px;" title="Mở rộng ra Tab trình duyệt độc lập">
+        <svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="2" fill="none"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+        Mở rộng Tab
+      </button>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <div class="tabs-nav">
+      <button class="tab-btn active" data-tab="tab-post">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+        Đăng Bài
+      </button>
+      <button class="tab-btn" data-tab="tab-join">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+        Tham Gia Nhóm
+      </button>
+      <button class="tab-btn" data-tab="tab-groups">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        Quản Lý Nhóm
+      </button>
+      <button class="tab-btn" data-tab="tab-logs">
+        <svg class="tab-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+        Nhật Ký
+      </button>
+    </div>
+
+    <!-- Tab Contents -->
+    <div class="tab-content-container">
+      
+      <!-- Tab Đăng Bài -->
+      <div id="tab-post" class="tab-pane active">
+        <div class="form-group">
+          <div class="label-row">
+            <label for="rawHouseText">Thông tin căn nhà / phòng trọ:</label>
+            <button id="btnSampleHouse" class="btn-link">Dán Mẫu Căn Hộ</button>
+          </div>
+          <textarea id="rawHouseText" placeholder="Dán thông tin căn nhà cho thuê của bạn tại đây..."></textarea>
+        </div>
+
+        <div class="row">
+          <button id="btnParseHouse" class="btn-primary" style="flex: 1;">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" style="margin-right: 5px;"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+            Phân Tích Thông Tin
+          </button>
+        </div>
+
+        <div class="parsed-preview-card" style="display:none;" id="parsedCard">
+          <h3>Kết quả trích xuất</h3>
+          <div class="info-grid">
+            <div class="info-item"><strong>Khu vực:</strong> <span id="valDistrict">-</span></div>
+            <div class="info-item"><strong>Giá thuê:</strong> <span id="valPrice">-</span></div>
+            <div class="info-item"><strong>Địa chỉ:</strong> <span id="valAddress">-</span></div>
+            <div class="info-item"><strong>Diện tích:</strong> <span id="valArea">-</span></div>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="postTitle">Tiêu đề bài viết:</label>
+          <input type="text" id="postTitle" placeholder="Ví dụ: Cho thuê phòng trọ siêu đẹp tại Bình Thạnh...">
+        </div>
+
+        <div class="form-group">
+          <label for="postTemplate">Nội dung bài viết mẫu (sẽ đăng):</label>
+          <textarea id="postTemplate" placeholder="Nội dung bài viết sẽ được tự động tạo hoặc bạn có thể tự soạn..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label>Hình ảnh đính kèm bài đăng:</label>
+          <div class="image-upload-wrapper">
+            <input type="file" id="postImages" multiple accept="image/*" style="display: none;">
+            <button type="button" class="btn-secondary" id="btnSelectImages" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;">
+              <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+              Chọn ảnh từ máy tính (tối đa 6 ảnh)
+            </button>
+          </div>
+          <div id="imagePreviewContainer" class="image-preview-container"></div>
+        </div>
+
+        <div class="form-group">
+          <label for="areaKeywords">Từ khóa khớp nhóm (Khu vực của nhà):</label>
+          <input type="text" id="areaKeywords" placeholder="Ví dụ: Bình Thạnh, Nguyễn Văn Thương, Quận Bình Thạnh">
+          <small class="help-text">Extension chỉ đăng bài vào các nhóm có tên chứa một trong các từ khóa này.</small>
+        </div>
+        <div class="form-group" id="matchedGroupsContainer" style="display: none; margin-top: 14px;">
+          <label>Chọn nhóm theo khu vực để đăng bài:</label>
+          <div id="matchedGroupsAreaList" class="matched-groups-area-list" style="margin-top: 6px;">
+            <!-- Sẽ được điền tự động bằng Javascript -->
+          </div>
+        </div>
+        <div class="settings-card">
+          <h4>Cài đặt đăng bài</h4>
+          <div class="setting-row">
+            <label for="postDelay">Thời gian trễ giữa các bài đăng (giây):</label>
+            <input type="number" id="postDelay" value="30" min="10" max="300">
+          </div>
+        </div>
+
+        <div id="postingCountdownBox" style="display: none; margin-bottom: 12px; padding: 10px; background: rgba(96, 165, 250, 0.1); border: 1px solid rgba(96, 165, 250, 0.3); border-radius: 8px; font-size: 13px; color: #60a5fa; align-items: center; justify-content: center; gap: 8px; font-weight: 500;">
+          <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none" class="spin-icon"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+          <span id="postingCountdownText">Bài đăng tiếp theo sau: <strong id="postingCountdownTimer">0</strong> giây</span>
+        </div>
+
+        <div class="action-buttons">
+          <button id="btnStartPosting" class="btn-start">
+            <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Bắt đầu đăng bài
+          </button>
+          <button id="btnStopPosting" class="btn-stop" disabled>
+            <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>
+            Dừng
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab Tham Gia Nhóm -->
+      <div id="tab-join" class="tab-pane">
+        <div class="form-group">
+          <label for="searchKeywords">Từ khóa tìm kiếm nhóm:</label>
+          <input type="text" id="searchKeywords" value="cho thuê phòng trọ bình thạnh, thuê nhà bình thạnh">
+          <small class="help-text">Cách nhau bằng dấu phẩy để tìm kiếm nhiều từ khóa.</small>
+        </div>
+
+        <div class="settings-card">
+          <h4>Cài đặt Tham Gia</h4>
+          <div class="setting-row">
+            <label for="joinLimit">Số nhóm tối đa cần tham gia mỗi từ khóa:</label>
+            <input type="number" id="joinLimit" value="10" min="1" max="50">
+          </div>
+          <div class="setting-row">
+            <label for="joinDelay">Thời gian trễ giữa mỗi nhóm (giây):</label>
+            <input type="number" id="joinDelay" value="20" min="5" max="300">
+          </div>
+        </div>
+
+        <div class="action-buttons">
+          <button id="btnStartJoining" class="btn-start">
+            <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+            Tìm & Tự động Tham Gia
+          </button>
+          <button id="btnStopJoining" class="btn-stop" disabled>
+            <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"/></svg>
+            Dừng
+          </button>
+        </div>
+
+        <div style="margin: 18px 0; border-top: 1px dashed var(--border-color);"></div>
+
+        <div class="form-group" style="display: flex; gap: 8px; margin-bottom: 12px; align-items: center; flex-wrap: wrap;">
+          <label style="margin-bottom: 0; white-space: nowrap; font-size: 12px;">Gán vào khu vực:</label>
+          <select id="importAreaSelect" style="flex: 1; min-width: 140px; padding: 6px 10px; background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 6px; font-size: 12px;">
+            <option value="auto">-- Tự động nhận diện --</option>
+          </select>
+          <input type="text" id="importAreaCustom" placeholder="Nhập tên KV mới..." style="flex: 1; min-width: 140px; display: none; padding: 6px 10px; font-size: 12px; border-radius: 6px;">
+          <button type="button" id="btnToggleCustomImportArea" class="btn-secondary" style="padding: 6px 10px; font-size: 11px; white-space: nowrap;">KV Mới</button>
+        </div>
+
+        <div class="form-group">
+          <label for="directGroupUrls">Gắn link nhóm đã tham gia (mỗi dòng một link):</label>
+          <textarea id="directGroupUrls" placeholder="Ví dụ:&#10;https://www.facebook.com/groups/123456789&#10;https://www.facebook.com/groups/phongtrobinhthanh" style="min-height: 80px;"></textarea>
+          <small class="help-text">Nhập trực tiếp danh sách link nhóm Facebook đã tham gia để quản lý và đăng bài ngay.</small>
+        </div>
+
+        <div class="action-buttons" style="margin-top: 10px;">
+          <button id="btnImportDirectUrls" class="btn-secondary" style="width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px;">
+            <svg viewBox="0 0 24 24" width="16" height="16" stroke="currentColor" stroke-width="2" fill="none"><path d="M12 5v14M5 12h14"/></svg>
+            Thêm Link Nhóm Vào Quản Lý
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab Quản Lý Nhóm -->
+      <div id="tab-groups" class="tab-pane">
+        <div class="filter-row">
+          <input type="text" id="groupFilterInput" placeholder="Lọc nhóm theo tên hoặc khu vực...">
+          <button id="btnImportGroups" class="btn-secondary">Đồng bộ nhóm</button>
+          <button id="btnDeleteAllGroups" class="btn-secondary" style="color: var(--color-danger);">Xóa tất cả</button>
+        </div>
+
+        <div class="area-select-row" style="display: flex; gap: 6px; margin-bottom: 12px; align-items: center; flex-wrap: wrap;">
+          <span style="font-size: 11px; color: var(--text-secondary); white-space: nowrap;">Chọn theo KV:</span>
+          <select id="areaSelectFilter" style="flex: 1; min-width: 120px; padding: 6px 10px; background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-primary); border-radius: 6px; font-size: 12px;">
+            <option value="all">-- Tất cả khu vực --</option>
+          </select>
+          <span id="areaGroupCountBadge" style="background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 5px 8px; border-radius: 6px; font-size: 12px; font-weight: bold; color: var(--color-success); white-space: nowrap; min-width: 60px; text-align: center;">0 nhóm</span>
+          <button id="btnSelectAllInArea" class="btn-secondary" style="padding: 6px 8px; font-size: 11px; color: var(--color-success);">Tích chọn</button>
+          <button id="btnUnselectAllInArea" class="btn-secondary" style="padding: 6px 8px; font-size: 11px; color: var(--color-danger);">Bỏ tích</button>
+          <button id="btnResetAllInArea" class="btn-secondary" style="padding: 6px 8px; font-size: 11px; color: var(--color-warning);">Reset</button>
+          <button id="btnSetPostedAllInArea" class="btn-secondary" style="padding: 6px 8px; font-size: 11px; color: #60a5fa;">Đã đăng bài</button>
+        </div>
+
+        <div class="table-container">
+          <table class="groups-table">
+            <thead>
+              <tr>
+                <th width="30"><input type="checkbox" id="checkAllGroups" checked></th>
+                <th>Tên Nhóm</th>
+                <th width="100">Khu Vực</th>
+                <th width="80">Trạng Thái</th>
+              </tr>
+            </thead>
+            <tbody id="groupsTableBody">
+              <!-- Nạp động bằng JavaScript -->
+              <tr>
+                <td colspan="4" style="text-align: center; color: #a1a1aa; padding: 20px;">
+                  Chưa có dữ liệu nhóm. Nhấp vào "Đồng bộ nhóm" để lấy danh sách từ Facebook của bạn hoặc tìm kiếm nhóm mới ở Tab "Tham Gia Nhóm".
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="group-stats">
+          Tổng cộng: <span id="totalGroupsCount">0</span> nhóm | Đã chọn: <span id="selectedGroupsCount">0</span> nhóm
+        </div>
+      </div>
+
+      <!-- Tab Nhật Ký -->
+      <div id="tab-logs" class="tab-pane">
+        <div class="log-controls">
+          <span>Trạng thái hoạt động: <strong id="globalStatus" style="color: #a1a1aa;">Đang dừng</strong></span>
+          <button id="btnClearLogs" class="btn-clear-logs">Xóa nhật ký</button>
+        </div>
+        <div class="log-terminal" id="logTerminal">
+          <div class="log-line system">[Hệ thống] Tiện ích đã sẵn sàng hoạt động.</div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+  
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="app-container">
+    <div class="header">
+      <h1>FB Filter Pro</h1>
+      <p>Lọc Fanpage thực tế 100%</p>
+    </div>
+    <div class="controls">
+      <div class="category-container">
+        <select id="topicSelect">
+          <option value="thể thao">Thể thao</option>
+          <option value="giải trí">Giải trí</option>
+          <option value="công nghệ">Công nghệ</option>
+          <option value="giáo dục">Giáo dục</option>
+          <option value="ẩm thực">Ẩm thực</option>
+          <option value="mua sắm">Mua sắm</option>
+          <option value="du lịch">Du lịch</option>
+          <option value="sức khỏe">Sức khỏe</option>
+          <option value="doanh nghiệp">Doanh nghiệp</option>
+          <option value="cộng đồng">Cộng đồng</option>
+        </select>
+        <button id="deleteTopicBtn" class="btn-delete-topic" title="Xóa danh mục này" style="display: none;">🗑️</button>
+        <button id="addTopicBtn" class="btn-add" title="Thêm danh mục mới">+</button>
+      </div>
+      <div id="newTopicForm" class="new-topic-form" style="display: none;">
+        <input type="text" id="newTopicInput" placeholder="Tên danh mục mới...">
+        <button id="saveTopicBtn" class="btn-save">Thêm</button>
+        <button id="cancelTopicBtn" class="btn-cancel">Hủy</button>
+      </div>
+      <div class="limit-container">
+        <label for="limitInput">Số lượng kết quả cần tìm:</label>
+        <input type="number" id="limitInput" min="1" placeholder="100">
+      </div>
+      <button id="startBtn" class="btn-start">Bắt đầu lọc</button>
+      <button id="clearBtn" class="btn-clear">Xóa dữ liệu</button>
+    </div>
+    <div class="extra-options">
+      <label><input type="checkbox" id="autoDownloadCheckbox"> Tự động tải khi đủ <span id="autoDownloadLimitText">100</span> kết quả</label>
+    </div>
+    <div id="status" class="status">Hãy chọn chủ đề và bắt đầu.</div>
+    <div id="resultCount" class="result-count"></div>
+    <div id="savedSummary" class="saved-summary" style="display:none;">Đã lưu dữ liệu. Nhấn để xem.</div>
+    <div id="exportButtonsContainer" class="export-buttons-container"></div>
+    <div id="linkList" class="link-list"></div>
+  </div>
+  <script src="xlsx.full.min.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

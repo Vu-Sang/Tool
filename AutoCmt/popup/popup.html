@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoCmt Settings</title>
+  <link rel="stylesheet" href="popup.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="logo">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2ZM20 16H5.17L4 17.17V4H20V16ZM18 9H6V11H18V9ZM14 12H6V14H14V12ZM18 6H6V8H18V6Z" fill="#3B82F6"/>
+        </svg>
+        <h1>AutoCmt</h1>
+      </div>
+      <label class="switch" title="Enable/Disable Extension">
+        <input type="checkbox" id="enableToggle" checked>
+        <span class="slider round"></span>
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="form-group">
+        <div class="key-header">
+          <label>Danh sách Gemini API Keys</label>
+          <button id="addKeyBtn" class="btn-icon" title="Thêm Key">+</button>
+        </div>
+        <div id="apiKeysContainer">
+          <!-- JS will render inputs here -->
+        </div>
+        <div class="helper-text">Lấy API key tại <a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a>.<br><i>Hệ thống tự động chuyển qua key tiếp theo nếu bị lỗi giới hạn (Quota Exceeded)</i>.</div>
+      </div>
+
+      <div class="form-group">
+        <label for="moodSelect">Thái độ / Cảm xúc mặc định</label>
+        <select id="moodSelect">
+          <option value="Vui vẻ, nhiệt tình, thân thiện">Vui vẻ, Nhiệt tình</option>
+          <option value="Hài hước, gen Z, trêu đùa">Hài hước, Gen Z</option>
+          <option value="Lịch sự, chuyên nghiệp, hỗ trợ">Chuyên nghiệp, Lịch sự</option>
+          <option value="Ngầu, ít nói, cá tính">Ngầu, Cá tính</option>
+          <option value="Đồng cảm, chia sẻ, sâu sắc">Đồng cảm, Chia sẻ</option>
+          <option value="Cà khịa, mỉa mai nhẹ nhàng">Cà khịa, Mỉa mai</option>
+          <option value="Hung dữ, đanh đá (cẩn thận)">Hung dữ, Đanh đá</option>
+        </select>
+      </div>
+
+      <button id="saveBtn" class="btn-primary">Lưu Cài Đặt</button>
+      <div id="statusMessage" class="status-msg hidden">Đã lưu thành công!</div>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

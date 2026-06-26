@@ -1,0 +1,170 @@
+/* content_style.css */
+
+.autocmt-btn-container {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  margin-top: 4px;
+  position: relative;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+.autocmt-ai-btn {
+  background: linear-gradient(135deg, #60A5FA, #3B82F6);
+  color: white;
+  border: none;
+  border-radius: 12px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
+  transition: all 0.2s ease;
+  z-index: 10;
+}
+
+.autocmt-ai-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 6px rgba(59, 130, 246, 0.4);
+}
+
+.autocmt-ai-btn:active {
+  transform: translateY(0);
+}
+
+.autocmt-ai-btn.loading {
+  opacity: 0.7;
+  cursor: not-allowed;
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0% { opacity: 0.7; }
+  50% { opacity: 0.4; }
+  100% { opacity: 0.7; }
+}
+
+/* Preview Box */
+.autocmt-preview-box {
+  position: fixed !important;
+  width: max-content !important; /* Make it responsive */
+  min-width: 220px;
+  max-width: 280px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+  padding: 10px;
+  z-index: 2147483647 !important;
+  display: none;
+  color: #1e293b;
+  pointer-events: auto; /* Since overlay has pointer-events: none */
+}
+
+/* Dark mode support for preview box */
+@media (prefers-color-scheme: dark) {
+  .autocmt-preview-box {
+    background-color: #1e293b;
+    border-color: #334155;
+    color: #f8fafc;
+  }
+}
+
+.autocmt-preview-box.show {
+  display: block;
+  animation: slideUpFade 0.2s ease-out;
+}
+
+@keyframes slideUpFade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.autocmt-preview-header {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.autocmt-preview-close {
+  cursor: pointer;
+  color: #94a3b8;
+}
+
+.autocmt-preview-close:hover {
+  color: #ef4444;
+}
+
+.autocmt-preview-content {
+  font-size: 13px;
+  line-height: 1.4;
+  margin-bottom: 8px;
+  min-height: 80px;
+  max-height: 120px;
+  word-wrap: break-word;
+  width: 100%;
+  resize: vertical;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  padding: 6px 8px;
+  box-sizing: border-box;
+  font-family: inherit;
+  background-color: #f8fafc;
+  color: #1e293b;
+}
+
+@media (prefers-color-scheme: dark) {
+  .autocmt-preview-content {
+    background-color: #0f172a;
+    border-color: #334155;
+    color: #f8fafc;
+  }
+}
+
+.autocmt-preview-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.autocmt-action-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  border: none;
+  transition: background-color 0.2s;
+}
+
+.autocmt-btn-copy {
+  background-color: #f1f5f9;
+  color: #334155;
+}
+
+@media (prefers-color-scheme: dark) {
+  .autocmt-btn-copy {
+    background-color: #334155;
+    color: #e2e8f0;
+  }
+}
+
+.autocmt-btn-copy:hover {
+  background-color: #e2e8f0;
+}
+
+.autocmt-btn-insert {
+  background-color: #3b82f6;
+  color: white;
+}
+
+.autocmt-btn-insert:hover {
+  background-color: #2563eb;
+}

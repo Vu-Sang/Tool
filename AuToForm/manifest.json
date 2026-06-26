@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "Google Forms Auto-Filler từ Excel",
+  "version": "1.0",
+  "description": "Tự động điền Google Forms từ file Excel dựa trên ánh xạ dữ liệu.",
+  "permissions": [
+    "storage",
+    "activeTab",
+    "tabs",
+    "scripting",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "*://docs.google.com/forms/*",
+    "*://forms.gle/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Google Forms Auto-Filler"
+  },
+  "side_panel": {
+    "default_path": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "*://docs.google.com/forms/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_end"
+    }
+  ]
+}
