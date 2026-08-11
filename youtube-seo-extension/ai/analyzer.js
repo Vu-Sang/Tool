@@ -20,7 +20,9 @@ const AIAnalyzer = (() => {
             }
 
             if (!response) {
-              resolve({ ok: false, error: 'Không có phản hồi từ service worker', data: null });
+              console.warn('[Analyzer] No response from service worker, falling back to rule-based');
+              const lang = 'vi';
+              resolve({ ok: true, data: ruleBased(filename, lang), source: 'rule-based (no-response)' });
               return;
             }
 
@@ -28,7 +30,7 @@ const AIAnalyzer = (() => {
             if (response.error) {
               console.warn('[Analyzer] Service worker error:', response.error);
               const lang = 'vi';
-              resolve({ ok: true, data: ruleBased(filename, lang), source: 'rule-based (sw-error)', error: response.error });
+              resolve({ ok: true, data: response.suggestions || ruleBased(filename, lang), source: 'rule-based (sw-error)', error: response.error });
               return;
             }
 

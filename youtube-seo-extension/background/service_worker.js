@@ -159,7 +159,8 @@ async function callGemini(apiKey, prompt, model, isRefresh = false) {
       generationConfig: {
         temperature: isRefresh ? 0.95 : 0.75,
         topP: 0.9,
-        maxOutputTokens: 2048
+        maxOutputTokens: 2048,
+        responseMimeType: "application/json"
       }
     })
   });
@@ -240,10 +241,17 @@ Trả về DUY NHẤT 1 chuỗi JSON hợp lệ theo đúng cấu trúc schema s
 
 // ─── Parse JSON ───────────────────────────────────────────────────────────────
 function parseJSON(text) {
-  const clean = text.replace(/```json\s*/gi,'').replace(/```\s*/g,'').trim();
+  let clean = text.replace(/```json\s*/gi,'').replace(/```\s*/g,'').trim();
   const s = clean.indexOf('{'), e = clean.lastIndexOf('}');
   if (s === -1 || e === -1) throw new Error('Không tìm thấy JSON');
-  return JSON.parse(clean.slice(s, e + 1));
+  clean = clean.slice(s, e + 1);
+  try {
+    return JSON.parse(clean);
+  } catch (err) {
+    // Thử lọc bỏ các ký tự xuống dòng / control character không hợp lệ trong chuỗi JSON
+    const sanitized = clean.replace(/[\u0000-\u001F]+/g, ' ');
+    return JSON.parse(sanitized);
+  }
 }
 
 // ─── Smart Rule-based fallback (Tuân thủ YouTube SEO Rulebook v1.0) ─────────

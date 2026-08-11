@@ -792,12 +792,12 @@
 
         if (result.source === 'no-key') {
           showToast('⚙ Chưa có API key — Mở Options để thêm key Gemini', 'error');
-        } else if (result.source === 'gemini') {
+        } else if (result.source && result.source.startsWith('gemini')) {
           showToast('✦ AI đã phân tích xong!', 'success');
         } else {
           // rule-based fallback
           const errHint = result.error ? ` (${result.error.slice(0,50)})` : '';
-          showToast('✦ Gợi ý cơ bản' + errHint, 'success');
+          showToast('✦ Gợi ý cơ bản (Offline)' + errHint, 'success');
           if (result.error) console.warn('[SEO] Lỗi API:', result.error);
         }
       } else {
