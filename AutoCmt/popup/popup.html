@@ -1,55 +1,121 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>AutoCmt Settings</title>
+  <title>AutoCmt AI Settings</title>
   <link rel="stylesheet" href="popup.css">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
-  <div class="container">
-    <div class="header">
-      <div class="logo">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-          <path d="M20 2H4C2.9 2 2 2.9 2 4V22L6 18H20C21.1 18 22 17.1 22 16V4C22 2.9 21.1 2 20 2ZM20 16H5.17L4 17.17V4H20V16ZM18 9H6V11H18V9ZM14 12H6V14H14V12ZM18 6H6V8H18V6Z" fill="#3B82F6"/>
-        </svg>
-        <h1>AutoCmt</h1>
+  <div class="app-container">
+    <!-- Header Section -->
+    <header class="header">
+      <div class="logo-group">
+        <div class="logo-icon">
+          <img src="../icons/icon48.png" alt="AutoCmt Logo" width="28" height="28" style="border-radius: 6px;">
+        </div>
+        <div class="title-group">
+          <h1>AutoCmt <span class="badge-tag">AI Pro</span></h1>
+          <p class="subtitle">Trợ lý trả lời bình luận thông minh</p>
+        </div>
       </div>
-      <label class="switch" title="Enable/Disable Extension">
+      <label class="switch" title="Bật / Tắt tiện ích">
         <input type="checkbox" id="enableToggle" checked>
         <span class="slider round"></span>
       </label>
-    </div>
+    </header>
 
-    <div class="card">
-      <div class="form-group">
-        <div class="key-header">
-          <label>Danh sách Gemini API Keys</label>
-          <button id="addKeyBtn" class="btn-icon" title="Thêm Key">+</button>
+    <!-- Main Content Card -->
+    <main class="main-card">
+      <!-- Gemini API Key Section -->
+      <section class="form-section">
+        <div class="section-header">
+          <div class="section-title">
+            <svg class="icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.778-7.778zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+            </svg>
+            <span>Gemini API Keys</span>
+          </div>
+          <div class="header-actions">
+            <button id="checkAllKeysBtn" class="btn-secondary-sm" title="Kiểm tra tất cả Key">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+              </svg>
+              <span>Check tất cả</span>
+            </button>
+            <button id="addKeyBtn" class="btn-icon-add" title="Thêm API Key mới">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+              </svg>
+            </button>
+          </div>
         </div>
-        <div id="apiKeysContainer">
-          <!-- JS will render inputs here -->
+
+        <div id="apiKeysContainer" class="keys-list">
+          <!-- Rendered dynamically by JS -->
         </div>
-        <div class="helper-text">Lấy API key tại <a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a>.<br><i>Hệ thống tự động chuyển qua key tiếp theo nếu bị lỗi giới hạn (Quota Exceeded)</i>.</div>
-      </div>
 
-      <div class="form-group">
-        <label for="moodSelect">Thái độ / Cảm xúc mặc định</label>
-        <select id="moodSelect">
-          <option value="Vui vẻ, nhiệt tình, thân thiện">Vui vẻ, Nhiệt tình</option>
-          <option value="Hài hước, gen Z, trêu đùa">Hài hước, Gen Z</option>
-          <option value="Lịch sự, chuyên nghiệp, hỗ trợ">Chuyên nghiệp, Lịch sự</option>
-          <option value="Ngầu, ít nói, cá tính">Ngầu, Cá tính</option>
-          <option value="Đồng cảm, chia sẻ, sâu sắc">Đồng cảm, Chia sẻ</option>
-          <option value="Cà khịa, mỉa mai nhẹ nhàng">Cà khịa, Mỉa mai</option>
-          <option value="Hung dữ, đanh đá (cẩn thận)">Hung dữ, Đanh đá</option>
-        </select>
-      </div>
+        <div class="helper-box">
+          <svg class="info-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="16" x2="12" y2="12"></line>
+            <line x1="12" y1="8" x2="12.01" y2="8"></line>
+          </svg>
+          <span>Lấy API key tại <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">Google AI Studio</a>. Tự động đổi Key dự phòng nếu hết Quota.</span>
+        </div>
+      </section>
 
-      <button id="saveBtn" class="btn-primary">Lưu Cài Đặt</button>
-      <div id="statusMessage" class="status-msg hidden">Đã lưu thành công!</div>
-    </div>
+      <hr class="divider">
+
+      <!-- Mood Selection Section -->
+      <section class="form-section">
+        <label for="moodSelect" class="form-label">
+          <svg class="icon-sm" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="10"></circle>
+            <path d="M8 14s1.5 2 4 2 4-2 4-2"></path>
+            <line x1="9" y1="9" x2="9.01" y2="9"></line>
+            <line x1="15" y1="9" x2="15.01" y2="9"></line>
+          </svg>
+          <span>Thái độ / Cảm xúc trả lời</span>
+        </label>
+        <div class="select-wrapper">
+          <select id="moodSelect" class="custom-select">
+            <option value="Vui vẻ, nhiệt tình, thân thiện">😊 Vui vẻ, Thân thiện (Mặc định)</option>
+            <option value="Hài hước, gen Z, trêu đùa">🤣 Hài hước, Gen Z</option>
+            <option value="Lịch sự, chuyên nghiệp, hỗ trợ">💼 Chuyên nghiệp, Lịch sự</option>
+            <option value="Ngầu, ít nói, cá tính">😎 Ngầu, Cá tính</option>
+            <option value="Đồng cảm, chia sẻ, sâu sắc">❤️ Đồng cảm, Sâu sắc</option>
+            <option value="Cà khịa, mỉa mai nhẹ nhàng">😏 Cà khịa, Mỉa mai</option>
+            <option value="Hung dữ, đanh đá (cẩn thận)">🔥 Hung dữ, Đanh đá</option>
+          </select>
+          <svg class="select-arrow" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </div>
+      </section>
+
+      <!-- Action Footer -->
+      <div class="action-footer">
+        <button id="saveBtn" class="btn-primary">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+            <polyline points="7 3 7 8 15 8"></polyline>
+          </svg>
+          <span>Lưu Cài Đặt</span>
+        </button>
+        <div id="statusMessage" class="status-alert hidden">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+          <span>Đã lưu thành công!</span>
+        </div>
+      </div>
+    </main>
   </div>
 
   <script src="popup.js"></script>
