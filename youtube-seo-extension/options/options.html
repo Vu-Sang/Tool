@@ -273,6 +273,30 @@
     /* Divider */
     .divider { height: 1px; background: rgba(255,255,255,0.06); margin: 14px 0; }
 
+    /* Header action buttons */
+    .header-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .tool-btn {
+      background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.25);
+      border-radius: 7px; color: #a5b4fc; cursor: pointer;
+      font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600;
+      padding: 5px 9px; transition: all 0.2s ease; display: inline-flex;
+      align-items: center; gap: 4px;
+    }
+    .tool-btn:hover { background: rgba(99,102,241,0.2); border-color: rgba(99,102,241,0.4); color: #fff; }
+    .tool-btn.danger-tool {
+      background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.3); color: #fcd34d;
+    }
+    .tool-btn.danger-tool:hover { background: rgba(245,158,11,0.25); border-color: rgba(245,158,11,0.5); }
+
+    /* Duplicate key styling */
+    .key-row.duplicate {
+      border-color: rgba(245,158,11,0.45);
+      background: rgba(245,158,11,0.06);
+    }
+    .key-dot.duplicate { background: #f59e0b; box-shadow: 0 0 6px rgba(245,158,11,0.5); }
+
+    .key-btn.copy-btn:hover { background: rgba(16,185,129,0.15); border-color: rgba(16,185,129,0.3); color: #34d399; }
+
     /* Reset quota btn */
     .reset-quota-btn {
       background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.25);
@@ -303,7 +327,12 @@
   <div class="card">
     <div class="card-title">
       <div class="card-title-left">🔑 Quản Lý API Keys</div>
-      <button class="reset-quota-btn" id="reset-quota-btn" title="Đặt lại trạng thái hết quota cho tất cả key">↺ Reset Quota</button>
+      <div class="header-actions">
+        <button class="tool-btn" id="paste-all-btn" title="Dán tất cả key từ Clipboard (tự động tách dòng & kiểm tra key)">📥 Dán Tất Cả</button>
+        <button class="tool-btn" id="copy-all-btn" title="Sao chép tất cả key hiện có vào Clipboard">📋 Copy Tất Cả</button>
+        <button class="tool-btn danger-tool" id="dedupe-btn" title="Loại bỏ các key bị trùng lặp" style="display:none;">🧹 Lọc Key Trùng</button>
+        <button class="reset-quota-btn" id="reset-quota-btn" title="Đặt lại trạng thái hết quota cho tất cả key">↺ Reset Quota</button>
+      </div>
     </div>
 
     <!-- Key List (dynamic) -->

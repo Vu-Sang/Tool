@@ -48,6 +48,48 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   renderKeyList();
 
+  // ─── Toast Feedback Helper ──────────────────────────────────────────────────
+  function showToastMsg(msg, isSuccess = true) {
+    const toast = document.getElementById('save-toast');
+    if (!toast) return;
+    toast.textContent = msg;
+    toast.style.borderColor = isSuccess ? 'rgba(16,185,129,0.4)' : 'rgba(239,68,68,0.4)';
+    toast.style.color = isSuccess ? '#34d399' : '#f87171';
+    toast.style.background = isSuccess ? 'rgba(16,185,129,0.15)' : 'rgba(239,68,68,0.15)';
+    toast.classList.add('show');
+    setTimeout(() => {
+      toast.classList.remove('show');
+      toast.style.borderColor = '';
+      toast.style.color = '';
+      toast.style.background = '';
+    }, 2500);
+  }
+
+  // ─── Find Duplicates ─────────────────────────────────────────────────────────
+  function findDuplicateIndexes() {
+    const dupes = new Map(); // index -> firstOccurrenceIndex
+    const seen = new Map();  // value -> firstOccurrenceIndex
+    keys.forEach((k, i) => {
+      const val = (k.value || '').trim();
+      if (!val) return;
+      if (seen.has(val)) {
+        dupes.set(i, seen.get(val));
+      } else {
+        seen.set(val, i);
+      }
+    });
+    return dupes;
+  }
+
+  // ─── Parse Multi-Key Text ────────────────────────────────────────────────────
+  function parseKeyListText(text) {
+    if (!text) return [];
+    return text
+      .split(/[\r\n,;]+/)
+      .map(s => s.trim())
+      .filter(s => s.length > 0);
+  }
+
   // ─── Render key list ─────────────────────────────────────────────────────────
   function renderKeyList() {
     const list = document.getElementById('key-list');
@@ -59,21 +101,38 @@ document.addEventListener('DOMContentLoaded', async () => {
       return;
     }
 
+    const dupes = findDuplicateIndexes();
+
     keys.forEach((key, i) => {
       const isActive = i === activeKeyIndex;
+      const isDupe = dupes.has(i);
+      const firstIdx = dupes.get(i);
       const row = document.createElement('div');
-      row.className = `key-row${isActive ? ' active-key' : ''}${key.status === 'exhausted' ? ' exhausted' : ''}`;
+      row.className = `key-row${isActive ? ' active-key' : ''}${key.status === 'exhausted' ? ' exhausted' : ''}${isDupe ? ' duplicate' : ''}`;
       row.dataset.index = i;
       row.draggable = true;
 
-      const statusMap = {
-        idle:      { cls: '',          label: '' },
-        valid:     { cls: 'valid',     label: '✓ Hợp lệ' },
-        invalid:   { cls: 'invalid',   label: '✗ Lỗi' },
-        checking:  { cls: 'checking',  label: '...' },
-        exhausted: { cls: 'exhausted', label: '⚠ Hết quota' }
-      };
-      const st = statusMap[key.status] || statusMap.idle;
+      let statusCls = '';
+      let statusLabel = '';
+      let dotCol = '#475569';
+
+      if (isDupe) {
+        statusCls = 'duplicate';
+        statusLabel = `⚠️ Trùng key #${firstIdx + 1}`;
+        dotCol = '#f59e0b';
+      } else {
+        const statusMap = {
+          idle:      { cls: '',          label: '' },
+          valid:     { cls: 'valid',     label: '✓ Hợp lệ' },
+          invalid:   { cls: 'invalid',   label: '✗ Lỗi' },
+          checking:  { cls: 'checking',  label: '...' },
+          exhausted: { cls: 'exhausted', label: '⚠ Hết quota' }
+        };
+        const st = statusMap[key.status] || statusMap.idle;
+        statusCls = st.cls;
+        statusLabel = st.label;
+        dotCol = dotColor(key.status);
+      }
 
       row.innerHTML = `
         ${isActive ? '<div class="active-badge">ĐANG DÙNG</div>' : ''}
@@ -84,10 +143,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             value="${escapeAttr(key.value)}" data-index="${i}" autocomplete="off" spellcheck="false"/>
         </div>
         <div class="key-status">
-          <div class="key-dot ${st.cls}"></div>
-          <span style="color:${dotColor(key.status)};font-size:10px">${st.label}</span>
+          <div class="key-dot ${statusCls}"></div>
+          <span style="color:${dotCol};font-size:10px">${statusLabel}</span>
         </div>
         <div class="key-actions">
+          <button class="key-btn copy-btn" data-action="copy" data-index="${i}" title="Copy key">📋</button>
           <button class="key-btn" data-action="toggle-vis" data-index="${i}" title="Hiện/ẩn">👁</button>
           <button class="key-btn active-btn" data-action="set-active" data-index="${i}" title="Đặt làm key chính">★</button>
           <button class="key-btn" data-action="validate" data-index="${i}" title="Kiểm tra key">✓</button>
@@ -110,7 +170,6 @@ document.addEventListener('DOMContentLoaded', async () => {
         if (dragSrcIndex !== null && dragSrcIndex !== i) {
           const moved = keys.splice(dragSrcIndex, 1)[0];
           keys.splice(i, 0, moved);
-          // Update activeKeyIndex after reorder
           if (activeKeyIndex === dragSrcIndex) activeKeyIndex = i;
           else if (dragSrcIndex < activeKeyIndex && i >= activeKeyIndex) activeKeyIndex--;
           else if (dragSrcIndex > activeKeyIndex && i <= activeKeyIndex) activeKeyIndex++;
@@ -119,8 +178,21 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
       });
 
-      // Input change
+      // Smart paste & Input change
       const input = row.querySelector('.key-input');
+
+      input.addEventListener('paste', e => {
+        const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+        const items = parseKeyListText(pasted);
+        if (items.length > 1) {
+          e.preventDefault();
+          keys.splice(i, 1, ...items.map(val => ({ value: val, status: 'idle' })));
+          renderKeyList();
+          showToastMsg(`✓ Đã dán ${items.length} API key! Đang kiểm tra...`);
+          validateAllKeys();
+        }
+      });
+
       let timer;
       input.addEventListener('input', () => {
         keys[i].value = input.value.trim();
@@ -146,12 +218,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     const row = rows[index];
     if (!row) { renderKeyList(); return; }
 
-    const st = { idle:'', valid:'valid', invalid:'invalid', checking:'checking', exhausted:'exhausted' }[keys[index].status] || '';
-    const label = { idle:'', valid:'✓ Hợp lệ', invalid:'✗ Lỗi', checking:'...', exhausted:'⚠ Hết quota' }[keys[index].status] || '';
-    const dot = row.querySelector('.key-dot');
-    const span = row.querySelector('.key-status span');
-    if (dot) { dot.className = `key-dot ${st}`; }
-    if (span) { span.textContent = label; span.style.color = dotColor(keys[index].status); }
+    const dupes = findDuplicateIndexes();
+    const isDupe = dupes.has(index);
+
+    if (isDupe) {
+      const firstIdx = dupes.get(index);
+      const dot = row.querySelector('.key-dot');
+      const span = row.querySelector('.key-status span');
+      row.classList.add('duplicate');
+      if (dot) dot.className = 'key-dot duplicate';
+      if (span) { span.textContent = `⚠️ Trùng key #${firstIdx + 1}`; span.style.color = '#f59e0b'; }
+    } else {
+      row.classList.remove('duplicate');
+      const st = { idle:'', valid:'valid', invalid:'invalid', checking:'checking', exhausted:'exhausted' }[keys[index].status] || '';
+      const label = { idle:'', valid:'✓ Hợp lệ', invalid:'✗ Lỗi', checking:'...', exhausted:'⚠ Hết quota' }[keys[index].status] || '';
+      const dot = row.querySelector('.key-dot');
+      const span = row.querySelector('.key-status span');
+      if (dot) { dot.className = `key-dot ${st}`; }
+      if (span) { span.textContent = label; span.style.color = dotColor(keys[index].status); }
+    }
     updateSummary();
   }
 
@@ -159,18 +244,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     return { valid:'#10b981', invalid:'#ef4444', checking:'#f59e0b', exhausted:'#f97316' }[status] || '#475569';
   }
 
-  // ─── Update summary chips ────────────────────────────────────────────────────
+  // ─── Update summary chips & toolbar buttons ──────────────────────────────────
   function updateSummary() {
     const summary = document.getElementById('key-summary');
+    const dedupeBtn = document.getElementById('dedupe-btn');
+    const dupes = findDuplicateIndexes();
     const total = keys.length;
     const valid = keys.filter(k => k.status === 'valid').length;
     const exhausted = keys.filter(k => k.status === 'exhausted').length;
-    const idle = total - valid - exhausted - keys.filter(k => k.status === 'invalid').length;
+    const dupCount = dupes.size;
+
+    if (dedupeBtn) {
+      dedupeBtn.style.display = dupCount > 0 ? 'inline-flex' : 'none';
+    }
 
     summary.innerHTML = `
       <div class="summary-chip"><div class="chip-dot" style="background:#94a3b8"></div>${total} key tổng</div>
       ${valid > 0 ? `<div class="summary-chip"><div class="chip-dot" style="background:#10b981"></div>${valid} hợp lệ</div>` : ''}
       ${exhausted > 0 ? `<div class="summary-chip"><div class="chip-dot" style="background:#f97316"></div>${exhausted} hết quota</div>` : ''}
+      ${dupCount > 0 ? `<div class="summary-chip" style="color:#fcd34d;border-color:rgba(245,158,11,0.35)"><div class="chip-dot" style="background:#f59e0b"></div>⚠️ ${dupCount} key trùng</div>` : ''}
     `;
   }
 
@@ -197,12 +289,52 @@ document.addEventListener('DOMContentLoaded', async () => {
     refreshRow(index);
   }
 
+  // ─── Validate all keys ──────────────────────────────────────────────────────
+  async function validateAllKeys() {
+    const validatable = keys
+      .map((k, i) => ({ index: i, key: (k.value || '').trim() }))
+      .filter(item => item.key.length >= 10);
+
+    if (validatable.length === 0) {
+      showToastMsg('Không có key hợp lệ để kiểm tra!', false);
+      return;
+    }
+
+    showToastMsg(`⏳ Đang kiểm tra ${validatable.length} API key...`);
+
+    validatable.forEach(item => {
+      keys[item.index].status = 'checking';
+      refreshRow(item.index);
+    });
+
+    await Promise.allSettled(validatable.map(item => validateKey(item.index)));
+
+    const validCount = keys.filter(k => k.status === 'valid').length;
+    const invalidCount = keys.filter(k => k.status === 'invalid').length;
+    showToastMsg(`✓ Kiểm tra xong: ${validCount} hợp lệ, ${invalidCount} lỗi`);
+  }
+
   // ─── Button delegation ───────────────────────────────────────────────────────
   document.getElementById('key-list').addEventListener('click', e => {
     const btn = e.target.closest('[data-action]');
     if (!btn) return;
     const idx = parseInt(btn.dataset.index);
     const action = btn.dataset.action;
+
+    if (action === 'copy') {
+      const val = keys[idx]?.value;
+      if (!val) {
+        showToastMsg('Key trống!', false);
+        return;
+      }
+      navigator.clipboard.writeText(val).then(() => {
+        btn.textContent = '✓';
+        showToastMsg('✓ Đã copy API key!');
+        setTimeout(() => { btn.textContent = '📋'; }, 1500);
+      }).catch(() => {
+        showToastMsg('Không thể copy key', false);
+      });
+    }
 
     if (action === 'remove') {
       if (keys.length === 1) { keys[0] = { value: '', status: 'idle' }; }
@@ -231,6 +363,109 @@ document.addEventListener('DOMContentLoaded', async () => {
       }
     }
   });
+
+  // ─── Dán Tất Cả Keys từ Clipboard ─────────────────────────────────────────
+  const pasteAllBtn = document.getElementById('paste-all-btn');
+  if (pasteAllBtn) {
+    pasteAllBtn.addEventListener('click', async () => {
+      try {
+        let text = '';
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          text = await navigator.clipboard.readText();
+        }
+        if (!text) {
+          text = prompt('Dán danh sách API keys vào đây (tách biệt theo dòng, dấu phẩy hoặc khoảng trắng):') || '';
+        }
+        const parsed = parseKeyListText(text);
+        if (parsed.length === 0) {
+          showToastMsg('Clipboard trống hoặc không tìm thấy key hợp lệ!', false);
+          return;
+        }
+
+        if (keys.length === 1 && !keys[0].value) {
+          keys = parsed.map(v => ({ value: v, status: 'idle' }));
+        } else {
+          parsed.forEach(v => {
+            if (!keys.some(k => k.value === v)) {
+              keys.push({ value: v, status: 'idle' });
+            }
+          });
+        }
+
+        renderKeyList();
+        showToastMsg(`✓ Đã dán ${parsed.length} API Key! Đang kiểm tra...`);
+        validateAllKeys();
+      } catch (err) {
+        console.warn('Clipboard read error, fallback to prompt:', err);
+        const text = prompt('Dán danh sách API keys vào đây (tách biệt theo dòng, dấu phẩy hoặc khoảng trắng):') || '';
+        const parsed = parseKeyListText(text);
+        if (parsed.length > 0) {
+          if (keys.length === 1 && !keys[0].value) {
+            keys = parsed.map(v => ({ value: v, status: 'idle' }));
+          } else {
+            parsed.forEach(v => {
+              if (!keys.some(k => k.value === v)) {
+                keys.push({ value: v, status: 'idle' });
+              }
+            });
+          }
+          renderKeyList();
+          showToastMsg(`✓ Đã dán ${parsed.length} API Key! Đang kiểm tra...`);
+          validateAllKeys();
+        }
+      }
+    });
+  }
+
+  // ─── Copy Tất Cả Keys vào Clipboard ───────────────────────────────────────
+  const copyAllBtn = document.getElementById('copy-all-btn');
+  if (copyAllBtn) {
+    copyAllBtn.addEventListener('click', () => {
+      const valid = keys.map(k => (k.value || '').trim()).filter(Boolean);
+      if (valid.length === 0) {
+        showToastMsg('Chưa có key nào để copy!', false);
+        return;
+      }
+      const joined = valid.join('\n');
+      navigator.clipboard.writeText(joined).then(() => {
+        showToastMsg(`✓ Đã copy ${valid.length} API Key vào Clipboard!`);
+      }).catch(() => {
+        showToastMsg('Lỗi khi sao chép danh sách key', false);
+      });
+    });
+  }
+
+  // ─── Lọc Key Trùng Lặp ──────────────────────────────────────────────────────
+  const dedupeBtn = document.getElementById('dedupe-btn');
+  if (dedupeBtn) {
+    dedupeBtn.addEventListener('click', () => {
+      const seen = new Set();
+      const newKeys = [];
+      let removed = 0;
+
+      keys.forEach(k => {
+        const val = (k.value || '').trim();
+        if (!val) {
+          newKeys.push(k);
+        } else if (seen.has(val)) {
+          removed++;
+        } else {
+          seen.add(val);
+          newKeys.push(k);
+        }
+      });
+
+      if (removed === 0) {
+        showToastMsg('Không có key bị trùng lặp!');
+        return;
+      }
+
+      keys = newKeys;
+      if (activeKeyIndex >= keys.length) activeKeyIndex = Math.max(0, keys.length - 1);
+      renderKeyList();
+      showToastMsg(`✓ Đã lọc bỏ ${removed} key bị trùng lặp!`);
+    });
+  }
 
   // ─── Add key ─────────────────────────────────────────────────────────────────
   document.getElementById('add-key-btn').addEventListener('click', () => {
@@ -292,10 +527,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     btn.disabled = false;
     btn.textContent = '💾 Lưu Cài Đặt';
 
-    const toast = document.getElementById('save-toast');
-    toast.textContent = `✓ Đã lưu ${validKeys.length} API key!`;
-    toast.classList.add('show');
-    setTimeout(() => toast.classList.remove('show'), 2500);
+    showToastMsg(`✓ Đã lưu ${validKeys.length} API key!`);
   });
 
   function escapeAttr(str) {

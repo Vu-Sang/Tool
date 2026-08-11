@@ -68,6 +68,13 @@
     return true;
   }
 
+  function getCurrentYoutubeTags() {
+    const el = document.querySelector(SEL.tags);
+    const val = getFieldValue(el);
+    if (!val) return [];
+    return val.split(',').map(t => t.trim().toLowerCase()).filter(Boolean);
+  }
+
   function addTag(tagText) {
     const tagVal = tagText.replace(/^[,\s#]+|[,\s]+$/g, '');
     if (!tagVal) return;
@@ -627,6 +634,32 @@
         return;
       }
 
+      // Copy single tag / hashtag
+      const copyBtn = e.target.closest('[data-copy-tag]');
+      if (copyBtn) {
+        const textToCopy = copyBtn.dataset.copyTag;
+        if (textToCopy) {
+          navigator.clipboard.writeText(textToCopy).then(() => {
+            showToast(`✓ Đã copy: "${textToCopy}"`);
+            const orig = copyBtn.textContent;
+            copyBtn.textContent = '✓';
+            setTimeout(() => { copyBtn.textContent = orig; }, 1200);
+          });
+        }
+        return;
+      }
+
+      // Copy all suggested tags
+      if (e.target.id === 'copy-all-tags-btn') {
+        const tags = state.suggestions?.tags || [];
+        if (!tags.length) return;
+        const joined = tags.map(t => t.text).join(', ');
+        navigator.clipboard.writeText(joined).then(() => {
+          showToast(`✓ Đã copy ${tags.length} thẻ từ khóa!`);
+        });
+        return;
+      }
+
       // Thẻ add (to YouTube Tags box)
       const tagAdd = e.target.closest('.tag-add-btn');
       if (tagAdd) { addTagToYoutubeTags(tagAdd.dataset.tag); return; }
@@ -845,17 +878,26 @@
     // ── Thẻ (Video Tags cho ô Thẻ của YouTube) ──
     const tagsEl = document.getElementById('seo-tags-suggestions');
     if (tagsEl && data.tags) {
+      const existingTags = getCurrentYoutubeTags();
       tagsEl.innerHTML = `
         <div class="tags-grid">
-          ${data.tags.map(tag => `
-            <div class="tag-chip">
+          ${data.tags.map(tag => {
+            const isAdded = existingTags.includes((tag.text || '').toLowerCase().trim());
+            return `
+            <div class="tag-chip${isAdded ? ' tag-existing' : ''}">
               <span class="tag-score" style="color:${scoreColor(tag.score)}">${tag.score}</span>
               <span class="tag-name">${escapeHtml(tag.text)}</span>
+              ${isAdded ? '<span class="tag-added-badge" title="Đã có trong ô Thẻ">✓ Đã có</span>' : ''}
+              <button class="tag-copy-btn" data-copy-tag="${escapeAttr(tag.text)}" title="Copy thẻ này">📋</button>
               <button class="tag-add-btn" data-tag="${escapeAttr(tag.text)}">+</button>
             </div>
-          `).join('')}
+            `;
+          }).join('')}
         </div>
-        <button class="apply-btn full-width" id="add-all-tags-btn">Thêm tất cả vào ô Thẻ</button>
+        <div style="display:flex;gap:6px;margin-top:6px;">
+          <button class="apply-btn" id="add-all-tags-btn" style="flex:1;">Thêm tất cả vào ô Thẻ</button>
+          <button class="apply-btn secondary-btn" id="copy-all-tags-btn" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);color:#a5b4fc;" title="Copy tất cả thẻ gợi ý">📋 Copy All</button>
+        </div>
       `;
     }
 
@@ -872,6 +914,7 @@
             <div class="tag-chip">
               <span class="tag-score" style="color:${scoreColor(tag.score)}">${tag.score}</span>
               <span class="tag-name">${escapeHtml(displayTag)}</span>
+              <button class="tag-copy-btn" data-copy-tag="${escapeAttr(displayTag)}" title="Copy hashtag">📋</button>
               <button class="hashtag-add-btn" data-tag="${escapeAttr(clean)}">+</button>
             </div>
             `;

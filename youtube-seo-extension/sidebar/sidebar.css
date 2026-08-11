@@ -361,6 +361,40 @@
 }
 .tag-add-btn:hover, .hashtag-add-btn:hover { background: var(--seo-accent); transform: scale(1.2); }
 
+.tag-chip.tag-existing {
+  border-color: rgba(16, 185, 129, 0.4);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.tag-added-badge {
+  font-size: 9px;
+  font-weight: 700;
+  color: #10b981;
+  background: rgba(16, 185, 129, 0.15);
+  padding: 1px 4px;
+  border-radius: 3px;
+}
+
+.tag-copy-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  border-radius: 3px;
+  color: var(--seo-muted);
+  cursor: pointer;
+  font-size: 11px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  flex-shrink: 0;
+}
+.tag-copy-btn:hover {
+  background: rgba(16, 185, 129, 0.2);
+  color: #34d399;
+}
+
 /* ── Checklist ───────────────────────────────────────────────────────────────── */
 .checklist { display: flex; flex-direction: column; gap: 4px; }
 
