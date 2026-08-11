@@ -38,8 +38,9 @@ body {
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
   background-color: var(--bg-dark);
   color: var(--text-main);
-  width: 360px;
-  min-height: 480px;
+  width: 100%;
+  min-width: 320px;
+  min-height: 100vh;
   overflow-x: hidden;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -256,6 +257,11 @@ body {
 }
 
 .btn-eye:hover {
+  color: #60A5FA;
+  background: rgba(59, 130, 246, 0.15);
+}
+
+.btn-copy:hover {
   color: #60A5FA;
   background: rgba(59, 130, 246, 0.15);
 }
