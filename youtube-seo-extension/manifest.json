@@ -1,0 +1,42 @@
+{
+  "manifest_version": 3,
+  "name": "YouTube SEO Assistant",
+  "version": "1.0.0",
+  "description": "Tối ưu hóa SEO cho video YouTube với AI – gợi ý tiêu đề, mô tả, tags và chấm điểm SEO theo thời gian thực.",
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://studio.youtube.com/*",
+    "https://generativelanguage.googleapis.com/*"
+  ],
+  "background": {
+    "service_worker": "background/service_worker.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://studio.youtube.com/*"],
+      "js": ["utils/seo_scorer.js", "ai/analyzer.js", "content/content.js"],
+      "css": ["sidebar/sidebar.css"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "YouTube SEO Assistant"
+  },
+  "options_page": "options/options.html",
+  "web_accessible_resources": [
+    {
+      "resources": ["sidebar/sidebar.html", "assets/*"],
+      "matches": ["https://studio.youtube.com/*"]
+    }
+  ]
+}

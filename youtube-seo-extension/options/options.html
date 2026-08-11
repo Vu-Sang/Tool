@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>YouTube SEO Assistant — Cài Đặt</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: #0a0a0f;
+      color: #f1f5f9;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      padding: 40px 20px 60px;
+    }
+
+    .container { width: 100%; max-width: 580px; }
+
+    /* ── Header ── */
+    .header { text-align: center; margin-bottom: 28px; }
+    .header .logo {
+      display: inline-flex; align-items: center; gap: 10px;
+      background: linear-gradient(135deg, rgba(99,102,241,0.2), rgba(139,92,246,0.1));
+      border: 1px solid rgba(99,102,241,0.3);
+      border-radius: 14px; padding: 12px 20px; margin-bottom: 14px;
+    }
+    .header .logo-icon { font-size: 26px; }
+    .header .logo-name {
+      font-size: 17px; font-weight: 800;
+      background: linear-gradient(135deg, #a5b4fc, #c4b5fd);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .header p { color: #64748b; font-size: 13px; }
+
+    /* ── Cards ── */
+    .card {
+      background: rgba(20, 20, 30, 0.85);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 14px; padding: 20px; margin-bottom: 14px;
+      backdrop-filter: blur(10px);
+    }
+    .card-title {
+      font-size: 12px; font-weight: 700; color: #94a3b8;
+      text-transform: uppercase; letter-spacing: 0.8px;
+      margin-bottom: 16px; display: flex; align-items: center;
+      justify-content: space-between;
+    }
+    .card-title-left { display: flex; align-items: center; gap: 7px; }
+
+    /* ── Key List ── */
+    #key-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+
+    .key-row {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 10px; padding: 10px 12px;
+      display: flex; align-items: center; gap: 10px;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+    .key-row:hover { border-color: rgba(255,255,255,0.12); }
+    .key-row.active-key { border-color: rgba(99,102,241,0.5); background: rgba(99,102,241,0.06); }
+    .key-row.exhausted  { border-color: rgba(239,68,68,0.3); background: rgba(239,68,68,0.04); opacity: 0.7; }
+
+    /* drag handle */
+    .drag-handle {
+      color: #475569; font-size: 14px; cursor: grab; flex-shrink: 0;
+      user-select: none; padding: 2px 0;
+    }
+    .drag-handle:active { cursor: grabbing; }
+
+    /* index badge */
+    .key-index {
+      font-size: 10px; font-weight: 700;
+      width: 20px; height: 20px; border-radius: 50%;
+      background: rgba(255,255,255,0.08); color: #94a3b8;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .key-row.active-key .key-index { background: #6366f1; color: white; }
+
+    /* key input */
+    .key-input-wrap { flex: 1; position: relative; }
+    .key-input {
+      width: 100%; background: transparent; border: none;
+      color: #f1f5f9; font-family: 'Inter', sans-serif;
+      font-size: 12px; outline: none; font-family: 'Courier New', monospace;
+      letter-spacing: 0.3px;
+    }
+    .key-input::placeholder { color: #475569; font-family: 'Inter', sans-serif; }
+
+    /* status indicator */
+    .key-status {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 10px; font-weight: 600; flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .key-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #475569; flex-shrink: 0;
+    }
+    .key-dot.valid    { background: #10b981; box-shadow: 0 0 6px rgba(16,185,129,0.5); }
+    .key-dot.invalid  { background: #ef4444; box-shadow: 0 0 6px rgba(239,68,68,0.5); }
+    .key-dot.checking { background: #f59e0b; animation: pulse 1s infinite; }
+    .key-dot.exhausted{ background: #f97316; }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+    /* key actions */
+    .key-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    .key-btn {
+      background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 6px; color: #64748b; cursor: pointer; font-size: 13px;
+      width: 26px; height: 26px; display: flex; align-items: center;
+      justify-content: center; transition: all 0.2s ease; flex-shrink: 0;
+    }
+    .key-btn:hover { background: rgba(255,255,255,0.12); color: #e2e8f0; }
+    .key-btn.danger:hover { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.3); color: #f87171; }
+    .key-btn.active-btn:hover { background: rgba(99,102,241,0.2); border-color: rgba(99,102,241,0.4); color: #a5b4fc; }
+
+    /* active badge */
+    .active-badge {
+      position: absolute; top: -7px; left: 36px;
+      background: #6366f1; color: white;
+      font-size: 9px; font-weight: 700; padding: 1px 6px;
+      border-radius: 4px; letter-spacing: 0.5px;
+    }
+
+    /* Add key button */
+    .add-key-btn {
+      width: 100%; background: rgba(255,255,255,0.03);
+      border: 1px dashed rgba(255,255,255,0.12);
+      border-radius: 10px; color: #64748b; cursor: pointer;
+      font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 500;
+      padding: 10px; transition: all 0.2s ease; display: flex;
+      align-items: center; justify-content: center; gap: 6px;
+    }
+    .add-key-btn:hover {
+      border-color: rgba(99,102,241,0.4); color: #a5b4fc;
+      background: rgba(99,102,241,0.05);
+    }
+
+    /* Key summary */
+    .key-summary {
+      display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;
+    }
+    .summary-chip {
+      display: flex; align-items: center; gap: 5px;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 6px; padding: 5px 9px; font-size: 11px; color: #94a3b8;
+    }
+    .summary-chip .chip-dot { width: 6px; height: 6px; border-radius: 50%; }
+
+    /* Rotation strategy */
+    .strategy-pills { display: flex; gap: 6px; margin-top: 10px; }
+    .strategy-pill {
+      flex: 1; background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px; padding: 8px 10px;
+      text-align: center; cursor: pointer;
+      transition: all 0.2s ease; font-size: 11px;
+    }
+    .strategy-pill:hover { border-color: rgba(99,102,241,0.3); }
+    .strategy-pill.selected {
+      background: rgba(99,102,241,0.15); border-color: rgba(99,102,241,0.5);
+      color: #a5b4fc;
+    }
+    .strategy-pill .pill-icon { font-size: 16px; display: block; margin-bottom: 4px; }
+    .strategy-pill .pill-label { font-weight: 600; font-size: 11px; }
+    .strategy-pill .pill-desc { font-size: 10px; color: #64748b; margin-top: 2px; }
+    .strategy-pill.selected .pill-desc { color: #818cf8; }
+
+    /* Info box */
+    .info-box {
+      background: rgba(99,102,241,0.07); border: 1px solid rgba(99,102,241,0.18);
+      border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #a5b4fc;
+      line-height: 1.5; margin-top: 12px;
+    }
+    .info-box a { color: #818cf8; text-decoration: underline; }
+
+    .warn-box {
+      background: rgba(245,158,11,0.07); border: 1px solid rgba(245,158,11,0.2);
+      border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #fcd34d;
+      line-height: 1.5; margin-top: 10px;
+    }
+
+    /* ── Form elements (language, toggles) ── */
+    label { display: block; font-size: 13px; font-weight: 500; color: #cbd5e1; margin-bottom: 6px; }
+    label span.required { color: #ef4444; margin-left: 2px; }
+    label .hint { font-size: 11px; color: #64748b; font-weight: 400; margin-left: 4px; }
+
+    input[type="text"], select {
+      width: 100%; background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08); border-radius: 8px;
+      color: #f1f5f9; font-family: 'Inter', sans-serif;
+      font-size: 13px; padding: 10px 12px; outline: none; transition: all 0.2s ease;
+    }
+    input[type="text"]:focus, select:focus {
+      border-color: #6366f1; box-shadow: 0 0 0 3px rgba(99,102,241,0.15);
+    }
+    input::placeholder { color: #475569; }
+    select {
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2364748b' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+      background-repeat: no-repeat; background-position: right 12px center;
+      padding-right: 36px; cursor: pointer;
+    }
+    select option { background: #1e1e2e; }
+
+    .form-group { margin-bottom: 14px; }
+    .form-group:last-child { margin-bottom: 0; }
+
+    /* Toggle rows */
+    .toggle-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 0; border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .toggle-row:last-child { border-bottom: none; }
+    .toggle-info { flex: 1; }
+    .toggle-label { font-size: 13px; font-weight: 500; color: #e2e8f0; }
+    .toggle-desc { font-size: 11px; color: #64748b; margin-top: 2px; }
+    .toggle-switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; margin-left: 12px; }
+    .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .toggle-slider {
+      position: absolute; inset: 0; background: rgba(255,255,255,0.1);
+      border-radius: 11px; cursor: pointer; transition: 0.3s ease;
+    }
+    .toggle-slider::after {
+      content: ''; position: absolute; width: 16px; height: 16px;
+      background: white; border-radius: 50%; top: 3px; left: 3px;
+      transition: 0.3s ease; box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+    }
+    input:checked + .toggle-slider { background: #6366f1; box-shadow: 0 0 10px rgba(99,102,241,0.4); }
+    input:checked + .toggle-slider::after { transform: translateX(18px); }
+
+    /* Save button */
+    .save-btn {
+      width: 100%; background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+      border: none; border-radius: 10px; color: white;
+      font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 700;
+      padding: 13px; cursor: pointer; transition: all 0.25s ease;
+      letter-spacing: 0.3px; position: relative; overflow: hidden;
+    }
+    .save-btn::before {
+      content: ''; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(255,255,255,0.12) 0%, transparent 100%);
+      opacity: 0; transition: opacity 0.2s;
+    }
+    .save-btn:hover::before { opacity: 1; }
+    .save-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 20px rgba(99,102,241,0.4); }
+    .save-btn:active { transform: translateY(0); }
+    .save-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* Toast */
+    #save-toast {
+      display: none; position: fixed; bottom: 24px; right: 24px;
+      background: rgba(16,185,129,0.15); border: 1px solid rgba(16,185,129,0.4);
+      border-radius: 8px; color: #34d399; font-size: 13px; font-weight: 600;
+      padding: 10px 18px;
+    }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    #save-toast.show { display: block; animation: slideUp 0.25s ease; }
+
+    /* Divider */
+    .divider { height: 1px; background: rgba(255,255,255,0.06); margin: 14px 0; }
+
+    /* Reset quota btn */
+    .reset-quota-btn {
+      background: rgba(245,158,11,0.1); border: 1px solid rgba(245,158,11,0.25);
+      border-radius: 7px; color: #fcd34d; cursor: pointer;
+      font-family: 'Inter', sans-serif; font-size: 11px; font-weight: 600;
+      padding: 5px 10px; transition: all 0.2s ease;
+    }
+    .reset-quota-btn:hover { background: rgba(245,158,11,0.2); }
+
+    /* drag over visual */
+    .key-row.drag-over { border-color: rgba(99,102,241,0.6); background: rgba(99,102,241,0.1); }
+    .key-row.dragging  { opacity: 0.4; }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">
+      <span class="logo-icon">⚡</span>
+      <span class="logo-name">YouTube SEO Assistant</span>
+    </div>
+    <p>Cài đặt extension tối ưu hóa SEO YouTube của bạn</p>
+  </div>
+
+  <!-- API Keys Card -->
+  <div class="card">
+    <div class="card-title">
+      <div class="card-title-left">🔑 Quản Lý API Keys</div>
+      <button class="reset-quota-btn" id="reset-quota-btn" title="Đặt lại trạng thái hết quota cho tất cả key">↺ Reset Quota</button>
+    </div>
+
+    <!-- Key List (dynamic) -->
+    <div id="key-list"></div>
+
+    <!-- Add Key Button -->
+    <button class="add-key-btn" id="add-key-btn">
+      <span>＋</span> Thêm API Key
+    </button>
+
+    <!-- Summary chips -->
+    <div class="key-summary" id="key-summary"></div>
+
+    <div class="divider"></div>
+
+    <!-- Rotation Strategy -->
+    <div style="font-size:12px;font-weight:600;color:#94a3b8;margin-bottom:8px;text-transform:uppercase;letter-spacing:0.6px;">
+      🔄 Chiến Lược Thay Key
+    </div>
+    <div class="strategy-pills">
+      <div class="strategy-pill selected" data-strategy="sequential" id="strategy-sequential">
+        <span class="pill-icon">➡️</span>
+        <div class="pill-label">Tuần Tự</div>
+        <div class="pill-desc">Key 1 → Key 2 → Key 3 khi hết quota</div>
+      </div>
+      <div class="strategy-pill" data-strategy="random" id="strategy-random">
+        <span class="pill-icon">🎲</span>
+        <div class="pill-label">Ngẫu Nhiên</div>
+        <div class="pill-desc">Chọn key ngẫu nhiên mỗi lần gọi</div>
+      </div>
+      <div class="strategy-pill" data-strategy="roundrobin" id="strategy-roundrobin">
+        <span class="pill-icon">🔁</span>
+        <div class="pill-label">Round Robin</div>
+        <div class="pill-desc">Luân phiên đều nhau giữa các key</div>
+      </div>
+    </div>
+
+    <div class="info-box">
+      Lấy API key miễn phí tại <a href="https://aistudio.google.com/app/apikey" target="_blank">Google AI Studio</a>.
+      Khi 1 key báo lỗi quota (429), extension tự động chuyển sang key tiếp theo.
+      Key được lưu cục bộ trong trình duyệt, không gửi đến máy chủ ngoài.
+    </div>
+  </div>
+
+  <!-- Language Card -->
+  <div class="card">
+    <div class="card-title"><div class="card-title-left">🌐 Ngôn Ngữ Gợi Ý</div></div>
+    <div class="form-group">
+      <label for="language">Ngôn ngữ AI sinh gợi ý</label>
+      <select id="language">
+        <option value="vi">🇻🇳 Tiếng Việt</option>
+        <option value="en">🇺🇸 English</option>
+        <option value="auto">🌐 Tự động (theo tên file)</option>
+      </select>
+    </div>
+  </div>
+
+  <!-- Features Toggle -->
+  <div class="card">
+    <div class="card-title"><div class="card-title-left">⚙️ Tính Năng</div></div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-label">Panel SEO Score (Trái)</div>
+        <div class="toggle-desc">Hiển thị điểm SEO và gợi ý AI</div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="toggle-seo-panel" checked>
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-label">Vòng tròn hoàn thiện (Phải)</div>
+        <div class="toggle-desc">4 rings hiển thị % hoàn thiện từng phần</div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="toggle-rings" checked>
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+    <div class="toggle-row">
+      <div class="toggle-info">
+        <div class="toggle-label">Gợi ý AI tự động</div>
+        <div class="toggle-desc">Tự động phân tích khi mở trang upload</div>
+      </div>
+      <label class="toggle-switch">
+        <input type="checkbox" id="toggle-ai" checked>
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+  </div>
+
+  <!-- Save -->
+  <button class="save-btn" id="save-btn">💾 Lưu Cài Đặt</button>
+</div>
+
+<div id="save-toast">✓ Đã lưu cài đặt!</div>
+<script src="options.js"></script>
+</body>
+</html>
