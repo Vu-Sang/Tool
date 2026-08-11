@@ -11,7 +11,9 @@
     isAnalyzing: false,
     panelInjected: false,
     filename:    '',
-    autoAnalyzed: false  // prevent double auto-trigger
+    autoAnalyzed: false,
+    scheduleDayOffset: 0,    // 0 = hôm nay (mặc định), 1 = ngày mai...
+    liveKey: ''              // theo dõi title/filename hiện tại để phát hiện video mới
   };
 
   let scoreDebounce = null;
@@ -25,6 +27,15 @@
   };
 
   // ── Helpers ───────────────────────────────────────────────────────────────
+  function getSelectedCategory() {
+    const select = document.getElementById('seo-category-select');
+    if (!select) return '';
+    if (select.value === 'custom') {
+      return document.getElementById('seo-category-custom-input')?.value?.trim() || '';
+    }
+    return select.value;
+  }
+
   function getFieldValue(el) {
     if (!el) return '';
     if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
@@ -249,6 +260,27 @@
             </div>
           </div>
 
+          <!-- Ô chọn / Nhập Thể loại Video -->
+          <div class="seo-category-box" style="margin-top: 6px;">
+            <select id="seo-category-select" title="Chọn Thể loại / Chủ đề Video" style="width: 100%; background: rgba(255,255,255,0.05); color: var(--seo-text); border: 1px solid var(--seo-border); border-radius: 6px; padding: 6px 8px; font-size: 11px; outline: none; cursor: pointer;">
+              <option value="">🎮 Thể loại: AI Tự động nhận diện</option>
+              <option value="Gaming / Esport">🎮 Gaming / Esport</option>
+              <option value="Highlight / Gameplay">⚡ Highlight / Gameplay</option>
+              <option value="Thể thao / Fitness">⚽ Thể thao / Fitness</option>
+              <option value="Tình cảm / Gia đình / Vlog">❤️ Tình cảm / Gia đình / Vlog</option>
+              <option value="Giải trí / Hài hước">🎬 Giải trí / Hài hước</option>
+              <option value="Âm nhạc / Ca nhạc">🎵 Âm nhạc / Ca nhạc</option>
+              <option value="Giáo dục / Hướng dẫn">📚 Giáo dục / How-To</option>
+              <option value="Tin tức / Thời sự">📰 Tin tức / Thời sự</option>
+              <option value="Tài chính / Chứng khoán">📈 Tài chính / Chứng khoán</option>
+              <option value="custom">✏ Nhập thể loại khác...</option>
+            </select>
+            <div id="seo-category-custom-wrap" style="display:none; margin-top:4px; gap:4px; align-items:center;">
+              <input type="text" id="seo-category-custom-input" placeholder="Nhập thể loại video của bạn..." style="flex:1; background:rgba(0,0,0,0.4); border:1px solid var(--seo-border); border-radius:6px; color:#fff; padding:6px 8px; font-size:11px; outline:none; pointer-events:auto; user-select:text; -webkit-user-select:text;" />
+              <button class="apply-btn" id="paste-category-btn" style="background:rgba(99,102,241,0.2); color:#a5b4fc; border:1px solid rgba(99,102,241,0.4); font-size:10px; padding:6px 9px; border-radius:6px; cursor:pointer; white-space:nowrap;" title="Dán thể loại từ Clipboard">📋 Dán</button>
+            </div>
+          </div>
+
           <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 6px; gap: 6px;">
             <select id="seo-tone-select" title="Chọn giọng điệu AI" style="flex:1; background: rgba(255,255,255,0.05); color: var(--seo-text); border: 1px solid var(--seo-border); border-radius: 6px; padding: 6px; font-size: 11px; outline: none; cursor: pointer;">
               <option value="">🎭 Tự động (Mặc định)</option>
@@ -264,13 +296,15 @@
           </div>
         </div>
 
-        <!-- Tabs (Thứ tự mới: Tiêu đề -> Mô tả -> Hashtag -> Thẻ -> Điểm) -->
+        <!-- Tabs -->
         <div class="seo-tabs">
           <button class="seo-tab active" data-tab="titles">Tiêu đề</button>
           <button class="seo-tab" data-tab="desc">Mô tả</button>
           <button class="seo-tab" data-tab="hashtags">Hashtag</button>
           <button class="seo-tab" data-tab="tags">Thẻ</button>
           <button class="seo-tab" data-tab="score">Điểm</button>
+          <button class="seo-tab" data-tab="schedule">Time</button>
+          <button class="seo-tab" data-tab="clip">Clip</button>
         </div>
 
         <!-- Tab: Titles -->
@@ -331,6 +365,28 @@
           <div id="rulebook-badge-footer" class="rulebook-badge-footer">
             <span class="rulebook-icon">📘</span>
             <span>Đã áp dụng quy tắc <strong>YouTube SEO Rulebook v1.0</strong></span>
+          </div>
+        </div>
+
+        <!-- Tab: Thời gian đăng (Time) -->
+        <div class="seo-tab-content" id="tab-schedule">
+          <div class="section-header" style="margin-bottom: 6px;">
+            <div class="section-label"><span class="iq-badge">IQ</span> Lịch đăng bài tối ưu</div>
+            <button class="refresh-btn" id="refresh-schedule" title="Tạo lại giờ đăng">↻</button>
+          </div>
+          <div id="schedule-advice-content">
+            <div class="empty-state">Nhấn <strong>Phân tích AI</strong><br>để nhận gợi ý giờ đăng</div>
+          </div>
+        </div>
+
+        <!-- Tab: Tóm tắt Clip AI -->
+        <div class="seo-tab-content" id="tab-clip">
+          <div class="section-header" style="margin-bottom: 6px;">
+            <div class="section-label"><span class="iq-badge">IQ</span> Tóm tắt nội dung Clip</div>
+            <button class="refresh-btn" id="refresh-clip" title="Tạo lại tóm tắt clip">↻</button>
+          </div>
+          <div id="clip-summary-content">
+            <div class="empty-state">Nhấn <strong>Phân tích AI</strong><br>để xem tóm tắt nội dung clip</div>
           </div>
         </div>
 
@@ -523,15 +579,29 @@
       }
     }
 
-    try {
-      chrome.storage.local.get(['yt_video_script'], res => {
-        if (res?.yt_video_script) {
-          state.videoScript = res.yt_video_script;
-          if (scriptTextarea) scriptTextarea.value = res.yt_video_script;
+    // Đọc kịch bản riêng cho video hiện tại theo liveKey (nếu có)
+    function loadScriptForCurrentVideo() {
+      const key = state.liveKey || detectFilename() || 'default';
+      const storageKey = `yt_script_${key.replace(/[^\w]/g, '_')}`;
+      try {
+        chrome.storage.local.get([storageKey], res => {
+          if (res && res[storageKey]) {
+            state.videoScript = res[storageKey];
+            if (scriptTextarea) scriptTextarea.value = res[storageKey];
+          } else {
+            state.videoScript = '';
+            if (scriptTextarea) scriptTextarea.value = '';
+          }
           updateScriptIndicator();
-        }
-      });
-    } catch(_) {}
+        });
+      } catch(_) {
+        state.videoScript = '';
+        if (scriptTextarea) scriptTextarea.value = '';
+        updateScriptIndicator();
+      }
+    }
+
+    loadScriptForCurrentVideo();
 
     const pasteScriptBtn = document.getElementById('paste-script-btn');
     const inlineContainer = document.getElementById('inline-script-container');
@@ -573,15 +643,21 @@
       }
     });
 
-    // Nút Lưu kịch bản
+    // Nút Lưu kịch bản (lưu theo video hiện tại)
     saveScriptBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
       const val = scriptTextarea?.value?.trim() || '';
       state.videoScript = val;
-      try { chrome.storage.local.set({ yt_video_script: val }); } catch(_) {}
+      const key = state.liveKey || detectFilename() || 'default';
+      const storageKey = `yt_script_${key.replace(/[^\w]/g, '_')}`;
+      try {
+        const data = {};
+        data[storageKey] = val;
+        chrome.storage.local.set(data);
+      } catch(_) {}
       updateScriptIndicator();
       if (inlineContainer) inlineContainer.style.display = 'none';
-      showToast(val ? '✓ Đã lưu kịch bản video cho AI' : 'Đã xóa kịch bản video');
+      showToast(val ? '✓ Đã lưu kịch bản cho video này' : 'Đã xóa kịch bản video');
     });
 
     // Nút Xóa kịch bản
@@ -589,20 +665,110 @@
       e.stopPropagation();
       if (scriptTextarea) scriptTextarea.value = '';
       state.videoScript = '';
-      try { chrome.storage.local.remove('yt_video_script'); } catch(_) {}
+      const key = state.liveKey || detectFilename() || 'default';
+      const storageKey = `yt_script_${key.replace(/[^\w]/g, '_')}`;
+      try {
+        chrome.storage.local.remove([storageKey, 'yt_video_script']);
+      } catch(_) {}
       updateScriptIndicator();
       showToast('Đã xóa kịch bản video');
     });
 
+    // ── Xử lý chọn & lưu Thể loại Video per-video ─────────────────────────────
+    const categorySelect = document.getElementById('seo-category-select');
+    const categoryCustomWrap = document.getElementById('seo-category-custom-wrap');
+    const categoryCustomInput = document.getElementById('seo-category-custom-input');
+    const pasteCategoryBtn = document.getElementById('paste-category-btn');
+
+    if (categoryCustomInput) {
+      ['click', 'mousedown', 'mouseup', 'keydown', 'keyup', 'keypress', 'input', 'focus'].forEach(evtType => {
+        categoryCustomInput.addEventListener(evtType, e => e.stopPropagation(), true);
+      });
+    }
+
+    categorySelect?.addEventListener('change', () => {
+      const val = categorySelect.value;
+      if (val === 'custom') {
+        if (categoryCustomWrap) categoryCustomWrap.style.display = 'flex';
+        if (categoryCustomInput) categoryCustomInput.focus();
+      } else {
+        if (categoryCustomWrap) categoryCustomWrap.style.display = 'none';
+      }
+      saveCategoryForCurrentVideo();
+    });
+
+    categoryCustomInput?.addEventListener('input', () => {
+      saveCategoryForCurrentVideo();
+    });
+
+    // Nút Dán thể loại 1-click từ Clipboard
+    pasteCategoryBtn?.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text && text.trim()) {
+          if (categoryCustomInput) categoryCustomInput.value = text.trim();
+          saveCategoryForCurrentVideo();
+          showToast(`✓ Đã dán Thể loại: ${text.trim()}`);
+        } else {
+          showToast('Clipboard trống! Hãy copy thể loại trước.', 'error');
+        }
+      } catch (err) {
+        showToast('Hãy bấm Ctrl+V để dán trực tiếp', 'error');
+      }
+    });
+
+    function saveCategoryForCurrentVideo() {
+      const cat = getSelectedCategory();
+      const key = state.liveKey || detectFilename() || 'default';
+      const storageKey = `yt_cat_${key.replace(/[^\w]/g, '_')}`;
+      try {
+        const data = {};
+        data[storageKey] = cat;
+        chrome.storage.local.set(data);
+      } catch(_) {}
+    }
+
+    function loadCategoryForCurrentVideo() {
+      const key = state.liveKey || detectFilename() || 'default';
+      const storageKey = `yt_cat_${key.replace(/[^\w]/g, '_')}`;
+      try {
+        chrome.storage.local.get([storageKey], res => {
+          const savedCat = res && res[storageKey] ? res[storageKey] : '';
+          const select = document.getElementById('seo-category-select');
+          const customWrap = document.getElementById('seo-category-custom-wrap');
+          const customInput = document.getElementById('seo-category-custom-input');
+          if (!select) return;
+
+          if (!savedCat) {
+            select.value = '';
+            if (customWrap) customWrap.style.display = 'none';
+          } else {
+            const options = Array.from(select.options).map(o => o.value);
+            if (options.includes(savedCat)) {
+              select.value = savedCat;
+              if (customWrap) customWrap.style.display = 'none';
+            } else {
+              select.value = 'custom';
+              if (customWrap) customWrap.style.display = 'flex';
+              if (customInput) customInput.value = savedCat;
+            }
+          }
+        });
+      } catch(_) {}
+    }
+
+    loadCategoryForCurrentVideo();
+
     // Analyze button
     document.getElementById('analyze-btn')?.addEventListener('click', () => runAnalysis(false));
 
-    // Refresh buttons re-trigger analysis with isRefresh = true
-    ['refresh-titles','refresh-desc','refresh-tags','refresh-hashtags'].forEach(id => {
-      document.getElementById(id)?.addEventListener('click', () => {
-        const btn = document.getElementById(id);
-        btn.classList.add('spinning');
-        runAnalysis(false, true).finally(() => btn.classList.remove('spinning'));
+    // Nút Reset (↻) từng tab độc lập — chỉ làm mới duy nhất tab được chọn
+    ['refresh-titles', 'refresh-desc', 'refresh-hashtags', 'refresh-tags', 'refresh-schedule', 'refresh-clip'].forEach(id => {
+      document.getElementById(id)?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const targetTab = id.replace('refresh-', '');
+        runSingleTabRefresh(targetTab);
       });
     });
 
@@ -773,10 +939,11 @@
 
       const toneSelect = document.getElementById('seo-tone-select');
       const tone = toneSelect ? toneSelect.value : '';
+      const manualCategory = getSelectedCategory();
 
-      console.log('[SEO] Gọi AI:', { filenameCtx, contextHint, isRefresh, tone });
+      console.log('[SEO] Gọi AI:', { filenameCtx, contextHint, manualCategory, isRefresh, tone });
 
-      const result = await AIAnalyzer.analyze({ filename: filenameCtx, contextHint, manualDesc: scriptContent, isRefresh, tone });
+      const result = await AIAnalyzer.analyze({ filename: filenameCtx, contextHint, manualDesc: scriptContent, manualCategory, isRefresh, tone });
 
       // Service worker trả về {suggestions: ...} còn direct trả về {data: ...}
       const suggestions = result.data || result.suggestions;
@@ -790,15 +957,15 @@
           if (badge) badge.style.display = 'inline-flex';
         }
 
-        if (result.source === 'no-key') {
-          showToast('⚙ Chưa có API key — Mở Options để thêm key Gemini', 'error');
-        } else if (result.source && result.source.startsWith('gemini')) {
-          showToast('✦ AI đã phân tích xong!', 'success');
+        const src = result.source || '';
+        if (src.includes('no-key')) {
+          showToast('⚙ Chưa nhập API Key — Mở Options để nhập Key Gemini', 'warning');
+        } else if (src.startsWith('gemini')) {
+          showToast('✦ AI Gemini đã phân tích xong!', 'success');
+        } else if (src.includes('api-error') || src.includes('429')) {
+          showToast('⚠ API Key bị hết Quota/Lỗi — Đang dùng Gợi ý Offline', 'warning');
         } else {
-          // rule-based fallback
-          const errHint = result.error ? ` (${result.error.slice(0,50)})` : '';
-          showToast('✦ Gợi ý cơ bản (Offline)' + errHint, 'success');
-          if (result.error) console.warn('[SEO] Lỗi API:', result.error);
+          showToast('✦ Đã gợi ý theo từ khóa (Offline)', 'success');
         }
       } else {
         showToast('⚠ Không nhận được gợi ý', 'error');
@@ -826,7 +993,24 @@
         <div class="shimmer-line"></div>
       </div>`;
     });
+
+    const schedEl = document.getElementById('schedule-advice-content');
+    if (schedEl) {
+      schedEl.innerHTML = `<div class="loading-shimmer">
+        <div class="shimmer-line"></div>
+        <div class="shimmer-line"></div>
+      </div><div style="text-align:center;padding:8px 0;font-size:10px;color:var(--seo-dim);">⏳ Đang tính toán khung giờ đăng tối ưu...</div>`;
+    }
+
+    const clipEl = document.getElementById('clip-summary-content');
+    if (clipEl) {
+      clipEl.innerHTML = `<div class="loading-shimmer">
+        <div class="shimmer-line"></div>
+        <div class="shimmer-line"></div>
+      </div><div style="text-align:center;padding:8px 0;font-size:10px;color:var(--seo-dim);">⏳ AI đang phân tích tóm tắt clip...</div>`;
+    }
   }
+
   function clearShimmer() {
     ['seo-title-suggestions', 'seo-desc-suggestions', 'seo-hashtags-suggestions', 'seo-tags-suggestions'].forEach(id => {
       const el = document.getElementById(id);
@@ -839,18 +1023,40 @@
         el.innerHTML = `<div class="empty-state">Nhấn <strong>Phân tích AI</strong><br>để nhận ${label}</div>`;
       }
     });
+
+    const schedEl = document.getElementById('schedule-advice-content');
+    if (schedEl) schedEl.innerHTML = `<div class="empty-state">Nhấn <strong>Phân tích AI</strong><br>để nhận gợi ý giờ đăng</div>`;
+
+    const clipEl = document.getElementById('clip-summary-content');
+    if (clipEl) clipEl.innerHTML = `<div class="empty-state">Nhấn <strong>Phân tích AI</strong><br>để xem tóm tắt nội dung clip</div>`;
   }
 
-  // ── Render suggestions ────────────────────────────────────────────────────
-  function renderSuggestions(data) {
-    if (!data) return;
-    state.suggestions = data;
-    state.keywords    = data.keywords || [];
+  function showTabShimmer(targetTab) {
+    const idMap = {
+      titles: 'seo-title-suggestions',
+      desc: 'seo-desc-suggestions',
+      hashtags: 'seo-hashtags-suggestions',
+      tags: 'seo-tags-suggestions',
+      schedule: 'schedule-advice-content',
+      clip: 'clip-summary-content'
+    };
+    const elId = idMap[targetTab];
+    if (!elId) return;
+    const el = document.getElementById(elId);
+    if (el) {
+      el.innerHTML = `<div class="loading-shimmer">
+        <div class="shimmer-line"></div>
+        <div class="shimmer-line"></div>
+        <div class="shimmer-line"></div>
+      </div><div style="text-align:center;padding:6px 0;font-size:10px;color:var(--seo-dim);">⏳ Đang làm mới dữ liệu...</div>`;
+    }
+  }
 
-    // ── Titles ──
+  // ── Render sub-tab functions ───────────────────────────────────────────────
+  function renderTitlesTab(titles) {
     const titlesEl = document.getElementById('seo-title-suggestions');
-    if (titlesEl && data.titles) {
-      titlesEl.innerHTML = data.titles.map((t, i) => `
+    if (titlesEl && titles) {
+      titlesEl.innerHTML = titles.map((t) => `
         <div class="suggestion-item">
           <div class="score-dot" style="color:${scoreColor(t.score)};background:${scoreColor(t.score)}"></div>
           <div class="suggestion-text-wrap">
@@ -862,11 +1068,12 @@
         </div>
       `).join('');
     }
+  }
 
-    // ── Description (Tự động loại bỏ hashtag khỏi văn bản mô tả) ──
+  function renderDescTab(description) {
     const descEl = document.getElementById('seo-desc-suggestions');
-    if (descEl && data.description) {
-      const cleanDesc = data.description.replace(/#[\w\u00C0-\u024F\u1E00-\u1EFF]+/g, '').trim();
+    if (descEl && description) {
+      const cleanDesc = description.replace(/#[\w\u00C0-\u024F\u1E00-\u1EFF]+/g, '').trim();
       descEl.innerHTML = `
         <div class="desc-preview" style="font-size: 11px; line-height: 1.5; color: var(--seo-text); background: rgba(0,0,0,0.25); padding: 10px; border-radius: 8px; border: 1px solid var(--seo-border); white-space: pre-wrap; margin-bottom: 8px;">${escapeHtml(cleanDesc)}</div>
         <button class="apply-btn full-width" data-type="desc" data-value="${escapeAttr(cleanDesc)}">
@@ -874,14 +1081,15 @@
         </button>
       `;
     }
+  }
 
-    // ── Thẻ (Video Tags cho ô Thẻ của YouTube) ──
+  function renderTagsTab(tags) {
     const tagsEl = document.getElementById('seo-tags-suggestions');
-    if (tagsEl && data.tags) {
+    if (tagsEl && tags) {
       const existingTags = getCurrentYoutubeTags();
       tagsEl.innerHTML = `
         <div class="tags-grid">
-          ${data.tags.map(tag => {
+          ${tags.map(tag => {
             const isAdded = existingTags.includes((tag.text || '').toLowerCase().trim());
             return `
             <div class="tag-chip${isAdded ? ' tag-existing' : ''}">
@@ -900,8 +1108,9 @@
         </div>
       `;
     }
+  }
 
-    // ── Hashtags (Sử dụng danh sách data.hashtags riêng biệt) ──
+  function renderHashtagsTab(data) {
     const hashtagsEl = document.getElementById('seo-hashtags-suggestions');
     const hashtagList = data.hashtags || (data.tags ? data.tags.map(t => ({ text: t.text.replace(/\s+/g, ''), score: t.score })) : []);
     if (hashtagsEl && hashtagList.length > 0) {
@@ -923,8 +1132,335 @@
         <button class="apply-btn full-width" id="add-all-hashtags-btn">Thêm tất cả Hashtag vào Mô tả</button>
       `;
     }
+  }
+
+  // ── Single-Tab Refresh Handler ──────────────────────────────────────────────
+  async function runSingleTabRefresh(targetTab) {
+    const btn = document.getElementById(`refresh-${targetTab}`);
+    if (btn) btn.classList.add('spinning');
+
+    // Chỉ làm mới hiệu ứng shimmer trên DUY NHẤT tab được chọn
+    showTabShimmer(targetTab);
+
+    try {
+      const scriptContent = state.videoScript || '';
+      const currentTitle  = getFieldValue(document.querySelector(SEL.title)) || '';
+      const currentDesc   = getFieldValue(document.querySelector(SEL.desc))  || '';
+      const filenameCtx   = state.filename || currentTitle || '';
+      const contextHint   = [
+        scriptContent ? `NỘI DUNG / KỊCH BẢN CHI TIẾT CỦA VIDEO:\n${scriptContent}` : '',
+        currentTitle  ? `Tiêu đề video hiện tại: ${currentTitle}`                    : '',
+        currentDesc   ? `Mô tả video hiện tại:\n${currentDesc.slice(0, 400)}`       : ''
+      ].filter(Boolean).join('\n\n');
+
+      const toneSelect = document.getElementById('seo-tone-select');
+      const tone = toneSelect ? toneSelect.value : '';
+      const manualCategory = getSelectedCategory();
+
+      // Nếu tab là schedule (Time), chỉ tính toán lại giờ đăng cục bộ mà không tốn Quota AI!
+      if (targetTab === 'schedule') {
+        if (typeof PostingAdvisor !== 'undefined') {
+          const advice = PostingAdvisor.getAdvice(
+            state.suggestions,
+            state.filename || '',
+            currentTitle || '',
+            state.videoScript || '',
+            state.scheduleDayOffset || 0,
+            manualCategory
+          );
+          renderScheduleAdvice(advice);
+          showToast('↻ Đã cập nhật lại giờ đăng!');
+        }
+        return;
+      }
+
+      // Với các tab khác, gọi AI với isRefresh = true và targetTab cụ thể
+      const result = await AIAnalyzer.analyze({
+        filename: filenameCtx,
+        contextHint,
+        manualDesc: scriptContent,
+        manualCategory,
+        isRefresh: true,
+        targetTab,
+        tone
+      });
+
+      const newSuggestions = result.data || result.suggestions;
+      if (result.ok && newSuggestions) {
+        if (!state.suggestions) state.suggestions = {};
+
+        if (targetTab === 'titles' && newSuggestions.titles) {
+          state.suggestions.titles = newSuggestions.titles;
+          renderTitlesTab(state.suggestions.titles);
+          showToast('↻ Đã làm mới 5 Tiêu đề!');
+        } else if (targetTab === 'desc' && newSuggestions.description) {
+          state.suggestions.description = newSuggestions.description;
+          renderDescTab(state.suggestions.description);
+          showToast('↻ Đã làm mới Mô tả!');
+        } else if (targetTab === 'hashtags' && (newSuggestions.hashtags || newSuggestions.tags)) {
+          state.suggestions.hashtags = newSuggestions.hashtags || newSuggestions.tags;
+          renderHashtagsTab(state.suggestions);
+          showToast('↻ Đã làm mới danh sách Hashtag!');
+        } else if (targetTab === 'tags' && newSuggestions.tags) {
+          state.suggestions.tags = newSuggestions.tags;
+          renderTagsTab(state.suggestions.tags);
+          showToast('↻ Đã làm mới danh sách Thẻ từ khóa!');
+        } else if (targetTab === 'clip') {
+          if (newSuggestions.video_summary) state.suggestions.video_summary = newSuggestions.video_summary;
+          renderClipSummary(state.suggestions);
+          showToast('↻ Đã làm mới tóm tắt Clip!');
+        }
+      } else {
+        showToast('⚠ Không tạo lại được dữ liệu phần này', 'warning');
+      }
+    } catch(err) {
+      console.error('[SEO] Single tab refresh crash:', err);
+      showToast('⚠ Lỗi khi làm mới: ' + (err.message || 'unknown'), 'error');
+    } finally {
+      if (btn) btn.classList.remove('spinning');
+    }
+  }
+
+  // ── Render suggestions ────────────────────────────────────────────────────
+  function renderSuggestions(data) {
+    if (!data) return;
+    state.suggestions = data;
+    state.keywords    = data.keywords || [];
+
+    renderTitlesTab(data.titles);
+    renderDescTab(data.description);
+    renderTagsTab(data.tags);
+    renderHashtagsTab(data);
+
+    // ── Gợi ý giờ đăng (PostingAdvisor — dựa trên search_intent của Rulebook) ──
+    if (typeof PostingAdvisor !== 'undefined') {
+      try {
+        const currentTitle = getFieldValue(document.querySelector(SEL.title));
+        const manualCat = getSelectedCategory();
+        const advice = PostingAdvisor.getAdvice(
+          data,
+          state.filename || '',
+          currentTitle || '',
+          state.videoScript || '',
+          state.scheduleDayOffset || 0,
+          manualCat
+        );
+        renderScheduleAdvice(advice);
+      } catch(e) {
+        console.warn('[SEO] PostingAdvisor error:', e);
+      }
+    }
+
+    // ── Tóm tắt AI Clip ───────────────────────────────────────────────────────
+    renderClipSummary(data);
 
     updateScores();
+  }
+
+  // ── Render Schedule Advice ────────────────────────────────────────────────
+  function renderScheduleAdvice(advice) {
+    const el = document.getElementById('schedule-advice-content');
+    if (!el) return;
+
+    if (!advice || !advice.available) {
+      el.innerHTML = `
+        <div class="empty-state" style="padding: 16px 8px;">
+          <div style="font-size: 22px; margin-bottom: 8px;">📅</div>
+          <div>${escapeHtml(advice?.reason || 'Nhấn Phân tích AI để nhận gợi ý giờ đăng')}</div>
+        </div>`;
+      return;
+    }
+
+    // ── Day Picker (7 nút: Hôm nay + 6 ngày tiếp theo) ───────────────────
+    const dayPickerHtml = advice.weekDays ? `
+      <div style="margin-bottom:10px;">
+        <div style="font-size:9px;color:var(--seo-dim);margin-bottom:5px;font-weight:600;">📆 Chọn ngày xem lịch đăng:</div>
+        <div style="display:flex;gap:3px;flex-wrap:wrap;">
+          ${advice.weekDays.map(d => `
+            <button
+              data-day-offset="${d.offset}"
+              class="schedule-day-btn${d.offset === advice.selectedDayOffset ? ' active' : ''}${d.isBest ? ' best-day' : ''}"
+              title="${escapeHtml(d.name)}${d.isBest ? ' ★ Ngày tốt' : ''}"
+            >${escapeHtml(d.shortName)}${d.isBest ? '★' : ''}</button>
+          `).join('')}
+        </div>
+      </div>` : '';
+
+    // ── Intent Badge ───────────────────────────────────────────────────
+    const intentBadge = `
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;padding:8px 10px;background:rgba(0,0,0,0.3);border-radius:8px;border:1px solid ${escapeHtml(advice.intentColor)}33;">
+        <span style="font-size:18px">${advice.intentEmoji}</span>
+        <div style="flex:1">
+          <div style="font-size:11px;font-weight:700;color:${escapeHtml(advice.intentColor)}">${escapeHtml(advice.intentLabel)}</div>
+          <div style="font-size:9px;color:var(--seo-dim);margin-top:1px">
+            ${advice.confidenceSource === 'Gemini AI (Rulebook)'
+              ? '✦ Xác định bởi Gemini AI (SEO Rulebook v1.0)'
+              : `Keyword scoring — độ tin cậy ${advice.confidence}%`}
+          </div>
+        </div>
+        <div style="font-size:9px;background:${escapeHtml(advice.intentColor)}22;color:${escapeHtml(advice.intentColor)};padding:2px 6px;border-radius:4px;border:1px solid ${escapeHtml(advice.intentColor)}44;font-weight:600">${escapeHtml(advice.intent)}</div>
+      </div>`;
+
+    // ── Slot cards ────────────────────────────────────────────────────
+    const noSlotMsg = advice.isToday
+      ? 'Tất cả slot hôm nay đã qua — chọn ngày khác bên trên'
+      : `Không có slot phù hợp cho ${escapeHtml(advice.targetDayName)}`;
+
+    const availableSlots = advice.slots.filter(s => !s.isPast);
+    const passedSlots    = advice.slots.filter(s =>  s.isPast);
+
+    const slotsHtml = (
+      availableSlots.length === 0
+        ? `<div style="font-size:11px;color:var(--seo-dim);text-align:center;padding:10px 0;">${noSlotMsg}</div>`
+        : availableSlots.map(s => `
+          <div style="display:flex;align-items:center;gap:8px;padding:8px 10px;
+               background:${s.isBest ? 'rgba(16,185,129,0.08)' : 'rgba(255,255,255,0.03)'};
+               border:1px solid ${s.isBest ? 'rgba(16,185,129,0.3)' : 'var(--seo-border)'};
+               border-radius:8px;margin-bottom:6px;">
+            <div style="text-align:center;min-width:46px">
+              <div style="font-size:17px;font-weight:800;color:${s.isBest ? '#10b981' : '#f1f5f9'};line-height:1">${escapeHtml(s.time)}</div>
+              <div style="font-size:8px;color:#10b981;margin-top:2px;font-weight:600;">Nên đăng</div>
+            </div>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:9px;color:var(--seo-dim);margin-top:2px">⏳ Đăng trước để kịp peak viewers lúc <strong style="color:#f59e0b">${escapeHtml(s.peakTime)}</strong></div>
+              ${!advice.isToday ? '' : `<div style="font-size:9px;color:var(--seo-dim);margin-top:1px">🕐 Còn ${escapeHtml(s.countdown)}</div>`}
+            </div>
+          </div>`).join('')
+    ) + (
+      passedSlots.length > 0 ? `
+        <div style="font-size:9px;color:var(--seo-dim);margin-top:4px;margin-bottom:3px;opacity:0.6">Slot đã qua hôm nay:</div>
+        ${passedSlots.map(s => `
+          <div style="display:flex;align-items:center;gap:8px;padding:6px 10px;
+               background:rgba(0,0,0,0.15);
+               border:1px solid rgba(255,255,255,0.04);
+               border-radius:8px;margin-bottom:4px;opacity:0.45;">
+            <div style="text-align:center;min-width:46px">
+              <div style="font-size:15px;font-weight:700;color:#64748b;line-height:1;text-decoration:line-through;">${escapeHtml(s.time)}</div>
+              <div style="font-size:8px;color:#475569;margin-top:2px;">đã qua</div>
+            </div>
+            <div style="flex:1;font-size:9px;color:#475569;">Peak lúc ${escapeHtml(s.peakTime)}</div>
+          </div>`).join('')}` : ''
+    );
+
+    // ── Meta stats ────────────────────────────────────────────────────
+    const metaHtml = `
+      <div style="margin-top:8px;padding:8px 10px;background:rgba(0,0,0,0.2);border-radius:8px;border:1px solid var(--seo-border)">
+        <div style="font-size:10px;color:var(--seo-dim);margin-bottom:4px;font-weight:600;">📊 Thống kê theo thể loại</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:9px;color:var(--seo-dim);">
+          <div>📅 Ngày tốt: <span style="color:var(--seo-text)">${escapeHtml(advice.bestDays.join(', '))}</span></div>
+          <div>📈 Retention: <span style="color:var(--seo-text)">${escapeHtml(advice.retentionExpect)}</span></div>
+          <div>🔔 Tần suất: <span style="color:var(--seo-text)">${escapeHtml(advice.frequency)}</span></div>
+          <div>⏰ Peak: <span style="color:var(--seo-text)">${escapeHtml(advice.goldenHoursDisplay)}</span></div>
+        </div>
+        <div style="margin-top:6px;font-size:9px;color:var(--seo-dim);border-top:1px solid var(--seo-border);padding-top:5px;">💡 ${escapeHtml(advice.reasoning)}</div>
+      </div>
+      <div style="margin-top:6px;font-size:9px;color:var(--seo-dim);text-align:center;opacity:0.7">
+        📘 Dựa trên nghiên cứu hành vi người dùng + SEO Rulebook v1.0
+      </div>`;
+
+    el.innerHTML = dayPickerHtml + intentBadge +
+      `<div style="font-size:10px;color:var(--seo-dim);margin-bottom:6px;font-weight:600;">
+        ⏱ Nên đăng lúc nào? <span style="font-weight:400;font-size:9px;">(YouTube cần 1–2h index trước peak)</span>
+      </div>` +
+      slotsHtml + metaHtml;
+
+    // ── Gắn event cho day picker buttons (dùng delegation qua el chứa) ─────
+    el.querySelectorAll('.schedule-day-btn').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const offset = parseInt(btn.dataset.dayOffset, 10);
+        if (isNaN(offset)) return;
+        state.scheduleDayOffset = offset;
+        // Tính lại advice với ngày mới (dùng lại scheduleConfig đã có)
+        if (state.suggestions && typeof PostingAdvisor !== 'undefined') {
+          try {
+            const currentTitle = getFieldValue(document.querySelector(SEL.title));
+            const newAdvice = PostingAdvisor.getAdvice(
+              state.suggestions,
+              state.filename || '',
+              currentTitle || '',
+              state.videoScript || '',
+              offset
+            );
+            renderScheduleAdvice(newAdvice);
+          } catch(err) {
+            console.warn('[SEO] Day picker error:', err);
+          }
+        }
+      });
+    });
+  }
+
+  // ── Render Clip AI Summary ────────────────────────────────────────────────
+  function renderClipSummary(data) {
+    const el = document.getElementById('clip-summary-content');
+    if (!el) return;
+
+    if (!data) {
+      el.innerHTML = `<div class="empty-state">Nhấn <strong>Phân tích AI</strong><br>để xem tóm tắt nội dung clip</div>`;
+      return;
+    }
+
+    const currentTitle = getFieldValue(document.querySelector(SEL.title)) || state.filename || 'Video';
+    let summaryObj = data.video_summary;
+    const manualCat = getSelectedCategory();
+
+    if (!summaryObj) {
+      // Fallback nếu AI chưa trả về video_summary
+      let category = manualCat || 'Giải Trí / Trend / Vlog';
+      if (!manualCat) {
+        if (data.search_intent === 'HIGHLIGHT') category = 'Highlight / Gameplay / Esports';
+        else if (data.search_intent === 'HOW-TO') category = 'Hướng Dẫn / Giáo Dục';
+        else if (data.search_intent === 'REVIEW') category = 'Review / Đánh Giá';
+        else if (data.search_intent === 'NEWS') category = 'Tin Tức / Thời Sự';
+      }
+
+      summaryObj = {
+        category,
+        summary: data.description ? data.description.slice(0, 220) + '...' : `Nội dung tổng hợp chi tiết về ${currentTitle}`,
+        core_focus: data.primary_keyword ? `Tập trung chính vào từ khóa: "${data.primary_keyword}"` : `Trọng tâm chính tập trung vào ${currentTitle}`
+      };
+    } else if (manualCat) {
+      summaryObj.category = manualCat;
+    }
+
+    el.innerHTML = `
+      <div style="padding: 2px 0;">
+        <!-- Thể loại -->
+        <div style="padding:10px 12px;background:rgba(0,0,0,0.3);border-radius:10px;border:1px solid var(--seo-border);margin-bottom:10px;">
+          <div style="font-size:10px;font-weight:700;color:var(--seo-accent);margin-bottom:6px;display:flex;align-items:center;gap:6px;text-transform:uppercase;letter-spacing:0.5px;">
+            <span>🏷️</span> Thể loại Video
+          </div>
+          <div style="font-size:12px;font-weight:700;color:#ffffff;background:rgba(99,102,241,0.18);padding:7px 10px;border-radius:7px;border:1px solid rgba(99,102,241,0.35);display:flex;align-items:center;gap:6px;">
+            <span>🎬</span> ${escapeHtml(summaryObj.category)}
+          </div>
+        </div>
+
+        <!-- Nội dung bài đăng (Tóm tắt AI) -->
+        <div style="padding:10px 12px;background:rgba(0,0,0,0.3);border-radius:10px;border:1px solid var(--seo-border);margin-bottom:10px;">
+          <div style="font-size:10px;font-weight:700;color:#10b981;margin-bottom:6px;display:flex;align-items:center;gap:6px;text-transform:uppercase;letter-spacing:0.5px;">
+            <span>📝</span> Nội dung bài đăng (Tóm tắt AI)
+          </div>
+          <div style="font-size:11px;color:#cbd5e1;line-height:1.55;background:rgba(16,185,129,0.08);padding:9px 11px;border-radius:7px;border:1px solid rgba(16,185,129,0.22);">
+            ${escapeHtml(summaryObj.summary)}
+          </div>
+        </div>
+
+        <!-- Trọng tâm chính nhất -->
+        <div style="padding:10px 12px;background:rgba(0,0,0,0.3);border-radius:10px;border:1px solid var(--seo-border);margin-bottom:10px;">
+          <div style="font-size:10px;font-weight:700;color:#f59e0b;margin-bottom:6px;display:flex;align-items:center;gap:6px;text-transform:uppercase;letter-spacing:0.5px;">
+            <span>🎯</span> Trọng tâm chính nhất
+          </div>
+          <div style="font-size:11px;font-weight:600;color:#fef08a;background:rgba(245,158,11,0.12);padding:9px 11px;border-radius:7px;border:1px solid rgba(245,158,11,0.3);line-height:1.45;">
+            ${escapeHtml(summaryObj.core_focus)}
+          </div>
+        </div>
+
+        <div style="font-size:9px;color:var(--seo-dim);text-align:center;margin-top:8px;opacity:0.7">
+          🤖 Phân tích tổng hợp bởi AI dựa trên file & kịch bản đã tải lên
+        </div>
+      </div>
+    `;
   }
 
   // ── Update scores & rings ─────────────────────────────────────────────────
@@ -999,33 +1535,33 @@
 
   // ── Detect filename from page (robust multi-strategy) ───────────────────────
   function detectFilename() {
-    // Strategy 1: YouTube Studio shows "Tên tệp" / "File name" label with .mp4 next to it
-    // Scan ALL text in the page for a video filename pattern
     const videoExtRe = /[\w\-. ()]+\.(mp4|mov|avi|mkv|webm|wmv|flv|m4v|3gp)/i;
 
-    // Check all visible text elements for a filename-like string
-    const allElements = document.querySelectorAll(
-      'span, p, div, label, ytcp-ve, yt-formatted-string'
-    );
-    for (const el of allElements) {
-      const text = el.textContent?.trim() || '';
-      // Match short elements that look like filenames (not long paragraphs)
-      if (text.length < 120) {
-        const m = text.match(videoExtRe);
-        if (m) return m[0];
+    // Chỉ tìm bên trong cửa sổ dialog upload/edit ĐANG MỞ (tránh quét nhầm danh sách video phía dưới trang nền)
+    const dialogs = document.querySelectorAll(SEL.uploadDlg);
+    let activeDlg = null;
+    for (const d of dialogs) {
+      const rect = d.getBoundingClientRect();
+      if (rect.width > 0 || rect.height > 0 || document.body.contains(d)) {
+        activeDlg = d;
+        break;
       }
     }
 
-    // Strategy 2: Look for specific YouTube Studio upload progress / file info area
+    const root = activeDlg || document;
+
+    // Strategy 1: Tìm ô hiển thị tên tệp cụ thể trong YouTube Studio dialog
     const studioSelectors = [
-      '.ytcp-video-upload-progress',
-      '[class*="upload"][class*="filename"]',
+      '#file-name',
+      '.file-name',
+      '[id*="file-name"]',
       '[class*="file-name"]',
-      '.ytcp-uploads-file-picker',
-      'ytcp-video-upload-progress'
+      'ytcp-video-upload-progress',
+      '.ytcp-video-upload-progress',
+      '[class*="upload"][class*="filename"]'
     ];
     for (const s of studioSelectors) {
-      const el = document.querySelector(s);
+      const el = root.querySelector(s);
       const text = el?.textContent?.trim();
       if (text) {
         const m = text.match(videoExtRe);
@@ -1033,56 +1569,179 @@
       }
     }
 
-    // Strategy 3: Read the current title field — it often reflects the filename
-    const titleEl = document.querySelector(SEL.title);
-    const titleVal = titleEl?.value?.trim();
+    // Strategy 2: Quét các phần tử văn bản ngắn BÊN TRONG DIALOG ĐANG MỞ
+    const elementsInDlg = root.querySelectorAll('span, p, div, label, ytcp-ve, yt-formatted-string');
+    for (const el of elementsInDlg) {
+      const text = el.textContent?.trim() || '';
+      if (text.length > 3 && text.length < 120) {
+        const m = text.match(videoExtRe);
+        if (m) return m[0];
+      }
+    }
+
+    // Strategy 3: Lấy ô tiêu đề hiện tại BÊN TRONG DIALOG
+    const titleEl = root.querySelector(SEL.title) || document.querySelector(SEL.title);
+    const titleVal = getFieldValue(titleEl)?.trim();
     if (titleVal && titleVal.length > 1) return titleVal;
 
     return '';
   }
 
-  // ── Main Controller ───────────────────────────────────────────────────────
-  // Giữ panel luôn hiển thị khi cửa sổ Upload / Edit đang mở.
-  // Chỉ xóa panel khi cửa sổ này bị đóng hoàn toàn.
-  setInterval(() => {
-    const dialogs = document.querySelectorAll(SEL.uploadDlg);
-    let isDialogOpen = false;
+  // Lấy định danh cố định của video (tên file .mp4 hoặc Video ID URL), KHÔNG phụ thuộc vào việc người dùng bấm áp dụng tiêu đề
+  function getVideoIdentity() {
+    // 1. Nếu URL có Video ID (trang edit video của YouTube Studio)
+    const urlMatch = window.location.href.match(/studio\.youtube\.com\/video\/([\w\-]+)\/edit/i);
+    if (urlMatch) return `yt_video_${urlMatch[1]}`;
 
-    for (const d of dialogs) {
-      const rect = d.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        isDialogOpen = true;
-        break;
+    // 2. Tìm tên file thực trong dialog upload (.mp4, .mov...)
+    const filename = detectFilename();
+    if (filename && /\.(mp4|mov|avi|mkv|webm|wmv|flv|m4v|3gp)/i.test(filename)) {
+      return `yt_file_${filename.toLowerCase()}`;
+    }
+
+    // 3. Fallback: Dùng tên file/tiêu đề ban đầu. Nếu đã khởi tạo liveKey thì giữ nguyên liveKey (không reset khi đổi tiêu đề)
+    if (state.liveKey) return state.liveKey;
+    const initialTitle = filename || getFieldValue(document.querySelector(SEL.title)) || 'default';
+    return `yt_init_${initialTitle.toLowerCase().slice(0, 50)}`;
+  }
+
+  // ── Main Controller ───────────────────────────────────────────────────────
+  // Panel tồn tại XUYÊN SUỐT toàn bộ luồng upload (step 1 → 2 → 3).
+  // Chỉ tắt khi CHẮC CHẮN không còn upload/edit dialog nào trên trang.
+  // Dùng debounce để tránh false-negative khi YouTube re-render DOM giữa các bước.
+
+  let _hideDebounceTimer = null;
+  const HIDE_DEBOUNCE_MS = 2200; // chờ 2.2s trước khi thực sự xóa panel
+
+  // Kiểm tra có bất kỳ dấu hiệu nào của upload/edit flow không
+  function isUploadFlowActive() {
+    // 1. Selector gốc — dialog chính hoặc editor
+    const primarySelectors = [
+      'ytcp-uploads-dialog',
+      'ytcp-video-edit-details',
+      'ytcp-video-metadata-editor',
+      'ytcp-bulk-actions-editor'
+    ];
+    for (const sel of primarySelectors) {
+      const el = document.querySelector(sel);
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        if (rect.width > 0 || rect.height > 0) return true;
+        // Có trong DOM nhưng kích thước 0 → có thể đang transition giữa step
+        // → vẫn coi là "active" (sẽ được debounce xử lý)
+        if (document.body.contains(el)) return true;
       }
     }
 
-    if (isDialogOpen) {
+    // 2. Fallback: kiểm tra URL — YouTube Studio edit page
+    const url = window.location.href;
+    if (url.includes('studio.youtube.com/video/') && url.includes('/edit')) return true;
+
+    // 3. Fallback: có ô title/desc của upload form trong DOM không?
+    const titleEl = document.querySelector(SEL.title);
+    const descEl  = document.querySelector(SEL.desc);
+    if (titleEl || descEl) return true;
+
+    // 4. Fallback: nút "Đăng bài" / "Lên lịch" / "Lưu" còn trên trang không?
+    const publishBtns = document.querySelectorAll(
+      'ytcp-button[id*="done-button"], ytcp-button[id*="publish"], ' +
+      'ytcp-button[id*="schedule"], #done-button, #publish-button'
+    );
+    for (const btn of publishBtns) {
+      if (btn.offsetParent !== null) return true; // visible
+    }
+
+    return false;
+  }
+
+  setInterval(() => {
+    const active = isUploadFlowActive();
+
+    if (active) {
+      // Hủy bỏ debounce xóa nếu đang đếm ngược
+      if (_hideDebounceTimer) {
+        clearTimeout(_hideDebounceTimer);
+        _hideDebounceTimer = null;
+      }
+
       if (!state.panelInjected) {
+        // ── Lần đầu mở panel ─────────────────────────────────────────────
         state.panelInjected = true;
         state.filename = detectFilename();
+        state.liveKey  = getVideoIdentity();
         injectPanel();
         setTimeout(updateScores, 1200);
         setTimeout(updateScores, 3000);
+      } else {
+        // ── Panel đã mở: kiểm tra xem người dùng có thực sự mở VIDEO MỚI KHÁC không ──
+        const liveKey = getVideoIdentity();
+        const prevKey = (state.liveKey || '').toLowerCase();
 
-        if (!state.autoAnalyzed) {
-          state.autoAnalyzed = true;
-          setTimeout(async () => {
-            const detected = detectFilename();
-            if (detected) state.filename = detected;
-            console.log('[SEO Assistant] Auto-analyzing, filename:', state.filename);
-            await runAnalysis(true);
-          }, 2500);
+        if (liveKey && liveKey !== prevKey) {
+          // Chỉ khi thực sự ĐỔI SANG VIDEO MỚI KHÁC mới reset giao diện!
+          console.log('[SEO Assistant] Phát hiện đổi video mới:', prevKey, '→', liveKey);
+          state.liveKey        = liveKey;
+          state.filename       = detectFilename() || liveKey;
+          state.suggestions    = null;
+          state.autoAnalyzed   = false;
+          state.scheduleDayOffset = 0;
+          state.videoScript    = '';
+
+          // 1. Xóa sạch kết quả cũ, reset các tab về trạng thái chờ bấm Phân tích AI
+          clearShimmer();
+
+          // 2. Kiểm tra kịch bản & thể loại riêng của video MỚI (nếu có)
+          const storageKey = `yt_script_${liveKey.replace(/[^\w]/g, '_')}`;
+          try {
+            loadCategoryForCurrentVideo();
+            chrome.storage.local.get([storageKey], res => {
+              if (res && res[storageKey]) {
+                state.videoScript = res[storageKey];
+              }
+              const scriptTextarea = document.getElementById('script-textarea');
+              if (scriptTextarea) scriptTextarea.value = state.videoScript || '';
+              const btn = document.getElementById('seo-gear-btn');
+              const icon = document.getElementById('script-btn-icon');
+              const text = document.getElementById('script-btn-text');
+              const badgeFooter = document.getElementById('rulebook-badge-footer');
+              if (!state.videoScript) {
+                if (btn) btn.classList.remove('has-script');
+                if (icon) icon.textContent = '📝';
+                if (text) text.textContent = 'Thêm Kịch bản / Nội dung Video';
+                if (badgeFooter) {
+                  badgeFooter.style.flexDirection = 'row';
+                  badgeFooter.style.alignItems = 'center';
+                  badgeFooter.innerHTML = `<span class="rulebook-icon">📘</span><span>Đã áp dụng quy tắc <strong>YouTube SEO Rulebook v1.0</strong></span>`;
+                }
+              }
+            });
+          } catch(_) {}
+
+          // 3. Cập nhật badge hiển thị file tên mới
+          const fnameEl = document.getElementById('detected-filename');
+          const badgeEl = document.getElementById('detected-file-badge');
+          if (state.filename) {
+            if (badgeEl) badgeEl.style.display = 'inline-block';
+            if (fnameEl) { fnameEl.style.display = 'block'; fnameEl.textContent = `File: ${state.filename}`; }
+          }
         }
       }
     } else {
-      // Khi cửa sổ đã đóng hoàn toàn -> gỡ bỏ panel
-      if (state.panelInjected) {
-        document.getElementById('yt-seo-left-panel')?.remove();
-        state.panelInjected = false;
-        state.suggestions   = null;
-        state.autoAnalyzed  = false;
+      // Không thấy dialog → debounce 2.2s rồi mới xóa
+      if (state.panelInjected && !_hideDebounceTimer) {
+        _hideDebounceTimer = setTimeout(() => {
+          _hideDebounceTimer = null;
+          if (!isUploadFlowActive()) {
+            document.getElementById('yt-seo-left-panel')?.remove();
+            state.panelInjected  = false;
+            state.suggestions    = null;
+            state.autoAnalyzed   = false;
+            state.scheduleDayOffset = 0;
+            state.liveKey        = '';
+          }
+        }, HIDE_DEBOUNCE_MS);
       }
     }
-  }, 1000);
+  }, 800);
 
 })();

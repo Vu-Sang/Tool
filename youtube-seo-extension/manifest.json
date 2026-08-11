@@ -25,7 +25,7 @@
   "content_scripts": [
     {
       "matches": ["https://studio.youtube.com/*"],
-      "js": ["utils/seo_scorer.js", "ai/analyzer.js", "content/content.js"],
+      "js": ["utils/seo_scorer.js", "utils/posting_advisor.js", "ai/analyzer.js", "content/content.js"],
       "css": ["sidebar/sidebar.css"],
       "run_at": "document_idle"
     }

@@ -536,3 +536,97 @@
   font-size: 12px;
   flex-shrink: 0;
 }
+
+/* ── Tab Lịch Đăng (📅) ────────────────────────────────────────────────────── */
+#tab-schedule {
+  padding: 4px 0;
+}
+#tab-schedule .empty-state {
+  padding: 20px 8px;
+}
+/* Tab Time & Clip */
+.seo-tab[data-tab="schedule"],
+.seo-tab[data-tab="clip"] {
+  font-size: 11px;
+  padding: 5px 6px;
+  letter-spacing: 0;
+  font-weight: 700;
+}
+
+/* ── Day Picker Buttons ─────────────────────────────────────────────────────── */
+.schedule-day-btn {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.10);
+  color: var(--seo-muted);
+  border-radius: 6px;
+  padding: 4px 7px;
+  font-size: 10px;
+  font-family: var(--seo-font);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+.schedule-day-btn:hover {
+  background: rgba(99,102,241,0.15);
+  border-color: rgba(99,102,241,0.4);
+  color: #a5b4fc;
+}
+.schedule-day-btn.active {
+  background: rgba(99,102,241,0.25);
+  border-color: #6366f1;
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(99,102,241,0.3);
+}
+/* Ngày tốt nhất cho thể loại: viền xanh lá */
+.schedule-day-btn.best-day {
+  border-color: rgba(16,185,129,0.4);
+  color: #6ee7b7;
+}
+.schedule-day-btn.best-day.active {
+  background: rgba(16,185,129,0.2);
+  border-color: #10b981;
+  color: #fff;
+  box-shadow: 0 0 0 1px rgba(16,185,129,0.3);
+}
+
+/* ── Dropdown Select & Options Dark Theme ────────────────────────────────────── */
+#seo-category-select,
+#seo-tone-select {
+  background-color: #14141f !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border-radius: 6px !important;
+  padding: 6px 8px !important;
+  font-family: var(--seo-font) !important;
+  font-size: 11px !important;
+  outline: none !important;
+  cursor: pointer !important;
+}
+
+#seo-category-select:focus,
+#seo-tone-select:focus {
+  border-color: var(--seo-accent) !important;
+  box-shadow: 0 0 0 2px var(--seo-glow) !important;
+}
+
+#seo-category-select option,
+#seo-tone-select option {
+  background-color: #181824 !important;
+  color: #f1f5f9 !important;
+  padding: 8px 10px !important;
+  font-size: 11px !important;
+}
+
+/* Custom Category Input */
+#seo-category-custom-input {
+  background-color: #0f0f17 !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(99, 102, 241, 0.4) !important;
+  border-radius: 6px !important;
+}
+#seo-category-custom-input:focus {
+  border-color: var(--seo-accent) !important;
+  box-shadow: 0 0 0 2px var(--seo-glow) !important;
+}

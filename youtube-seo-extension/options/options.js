@@ -231,7 +231,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     } else {
       row.classList.remove('duplicate');
       const st = { idle:'', valid:'valid', invalid:'invalid', checking:'checking', exhausted:'exhausted' }[keys[index].status] || '';
-      const label = { idle:'', valid:'✓ Hợp lệ', invalid:'✗ Lỗi', checking:'...', exhausted:'⚠ Hết quota' }[keys[index].status] || '';
+      const label = keys[index].statusMsg || { idle:'', valid:'✓ Hợp lệ & Còn Quota', invalid:'✗ Lỗi Key', checking:'⏳ Đang test Quota...', exhausted:'⚠️ Hết quota (HTTP 429)' }[keys[index].status] || '';
       const dot = row.querySelector('.key-dot');
       const span = row.querySelector('.key-status span');
       if (dot) { dot.className = `key-dot ${st}`; }
@@ -266,26 +266,66 @@ document.addEventListener('DOMContentLoaded', async () => {
     `;
   }
 
-  // ─── Validate a single key by index ─────────────────────────────────────────
+  // ─── Validate a single key by index (Direct Content Generation Quota Check) ──
   async function validateKey(index) {
-    const key = keys[index]?.value;
+    const key = (keys[index]?.value || '').trim();
     if (!key || key.length < 10) {
       keys[index].status = 'invalid';
+      keys[index].statusMsg = 'Key quá ngắn hoặc trống';
       refreshRow(index);
       return;
     }
+
     keys[index].status = 'checking';
+    keys[index].statusMsg = '⏳ Đang test Quota...';
     refreshRow(index);
 
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${key}`,
-        { signal: AbortSignal.timeout(8000) }
-      );
-      keys[index].status = res.ok ? 'valid' : 'invalid';
-    } catch {
-      keys[index].status = 'invalid';
+    const testModels = [
+      'gemini-3.5-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.6-flash',
+      'gemini-flash-latest',
+      'gemini-2.5-flash'
+    ];
+    let success = false;
+    let lastStatus = 404;
+
+    for (const model of testModels) {
+      try {
+        const resQuota = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${key}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: "hi" }] }],
+              generationConfig: { maxOutputTokens: 5 }
+            }),
+            signal: AbortSignal.timeout(8000)
+          }
+        );
+
+        lastStatus = resQuota.status;
+
+        if (resQuota.ok) {
+          success = true;
+          keys[index].status = 'valid';
+          keys[index].statusMsg = '✓ Key hợp lệ & Còn Quota tạo nội dung';
+          break;
+        } else if (resQuota.status === 429 || resQuota.status === 503) {
+          success = true;
+          keys[index].status = 'exhausted';
+          keys[index].statusMsg = '⚠️ Key hợp lệ nhưng ĐÃ HẾT QUOTA ngày (HTTP 429)';
+          break;
+        }
+      } catch (_) {}
     }
+
+    if (!success) {
+      keys[index].status = 'invalid';
+      keys[index].statusMsg = `✗ Key không hợp lệ (HTTP ${lastStatus})`;
+    }
+
     refreshRow(index);
   }
 
@@ -416,6 +456,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     });
   }
 
+  // ─── Check Tất Cả Keys ──────────────────────────────────────────────────────
+  const checkAllBtn = document.getElementById('check-all-btn');
+  if (checkAllBtn) {
+    checkAllBtn.addEventListener('click', () => {
+      validateAllKeys();
+    });
+  }
+
   // ─── Copy Tất Cả Keys vào Clipboard ───────────────────────────────────────
   const copyAllBtn = document.getElementById('copy-all-btn');
   if (copyAllBtn) {
@@ -515,6 +563,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       geminiApiKeys: validKeys,
       activeKeyIndex: Math.min(activeKeyIndex, Math.max(0, validKeys.length - 1)),
       rotationStrategy,
+      exhaustedKeys: [], // Reset danh sách key bị đánh dấu hết quota khi lưu mới
       language: document.getElementById('language').value,
       enableSEOPanel: document.getElementById('toggle-seo-panel').checked,
       enableCompletionRings: document.getElementById('toggle-rings').checked,
