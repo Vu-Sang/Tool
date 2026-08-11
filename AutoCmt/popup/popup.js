@@ -18,6 +18,14 @@ document.addEventListener('DOMContentLoaded', () => {
   const SVG_SPINNER = `<svg class="spin-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83"/></svg>`;
   const SVG_TRASH = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>`;
 
+  function parseKeyListText(text) {
+    if (!text) return [];
+    return text
+      .split(/[\r\n,;]+/)
+      .map(s => s.trim())
+      .filter(s => s.length > 0);
+  }
+
   function renderKeys() {
     container.innerHTML = '';
 
@@ -67,11 +75,20 @@ document.addEventListener('DOMContentLoaded', () => {
         triggerAutoCheck(600);
       };
 
-      input.onpaste = () => {
-        setTimeout(() => {
-          item.key = input.value;
-          triggerAutoCheck(150);
-        }, 50);
+      input.onpaste = (e) => {
+        const pasted = (e.clipboardData || window.clipboardData)?.getData('text') || '';
+        const items = parseKeyListText(pasted);
+        if (items.length > 1) {
+          e.preventDefault();
+          keyItems.splice(index, 1, ...items.map(val => ({ key: val, visible: false, status: null, message: '' })));
+          renderKeys();
+          testAllKeys();
+        } else {
+          setTimeout(() => {
+            item.key = input.value;
+            triggerAutoCheck(150);
+          }, 50);
+        }
       };
 
       // Eye Toggle Button
@@ -321,6 +338,77 @@ document.addEventListener('DOMContentLoaded', () => {
     keyItems.push({ key: '', visible: false, status: null, message: '' });
     renderKeys();
   });
+
+  const pasteAllKeysBtn = document.getElementById('pasteAllKeysBtn');
+  if (pasteAllKeysBtn) {
+    pasteAllKeysBtn.addEventListener('click', async () => {
+      try {
+        let text = '';
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          text = await navigator.clipboard.readText();
+        }
+        if (!text) {
+          text = prompt('Dán danh sách API keys vào đây (tách biệt theo dòng, dấu phẩy hoặc khoảng trắng):') || '';
+        }
+        const parsed = parseKeyListText(text);
+        if (parsed.length === 0) {
+          alert('Clipboard trống hoặc không tìm thấy key hợp lệ!');
+          return;
+        }
+
+        if (keyItems.length === 1 && !keyItems[0].key.trim()) {
+          keyItems = parsed.map(v => ({ key: v, visible: false, status: null, message: '' }));
+        } else {
+          parsed.forEach(v => {
+            if (!keyItems.some(k => k.key.trim() === v)) {
+              keyItems.push({ key: v, visible: false, status: null, message: '' });
+            }
+          });
+        }
+
+        renderKeys();
+        testAllKeys();
+      } catch (_) {
+        const text = prompt('Dán danh sách API keys vào đây (tách biệt theo dòng, dấu phẩy hoặc khoảng trắng):') || '';
+        const parsed = parseKeyListText(text);
+        if (parsed.length > 0) {
+          if (keyItems.length === 1 && !keyItems[0].key.trim()) {
+            keyItems = parsed.map(v => ({ key: v, visible: false, status: null, message: '' }));
+          } else {
+            parsed.forEach(v => {
+              if (!keyItems.some(k => k.key.trim() === v)) {
+                keyItems.push({ key: v, visible: false, status: null, message: '' });
+              }
+            });
+          }
+          renderKeys();
+          testAllKeys();
+        }
+      }
+    });
+  }
+
+  const copyAllKeysBtn = document.getElementById('copyAllKeysBtn');
+  if (copyAllKeysBtn) {
+    copyAllKeysBtn.addEventListener('click', () => {
+      const valid = keyItems.map(k => (k.key || '').trim()).filter(Boolean);
+      if (valid.length === 0) {
+        alert('Chưa có key nào để copy!');
+        return;
+      }
+      const joined = valid.join('\n');
+      navigator.clipboard.writeText(joined).then(() => {
+        const origSpan = copyAllKeysBtn.querySelector('span');
+        if (origSpan) {
+          const oldTxt = origSpan.textContent;
+          origSpan.textContent = '✓ Đã copy!';
+          setTimeout(() => { origSpan.textContent = oldTxt; }, 1800);
+        }
+      }).catch(() => {
+        alert('Không thể truy cập Clipboard!');
+      });
+    });
+  }
 
   checkAllKeysBtn.addEventListener('click', () => {
     testAllKeys();

@@ -7,7 +7,9 @@
     "storage",
     "activeTab",
     "scripting",
-    "sidePanel"
+    "sidePanel",
+    "clipboardRead",
+    "clipboardWrite"
   ],
   "host_permissions": [
     "*://*.youtube.com/*",

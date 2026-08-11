@@ -395,8 +395,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         renderKeyList();
         showToastMsg(`✓ Đã dán ${parsed.length} API Key! Đang kiểm tra...`);
         validateAllKeys();
-      } catch (err) {
-        console.warn('Clipboard read error, fallback to prompt:', err);
+      } catch (_) {
         const text = prompt('Dán danh sách API keys vào đây (tách biệt theo dòng, dấu phẩy hoặc khoảng trắng):') || '';
         const parsed = parseKeyListText(text);
         if (parsed.length > 0) {
