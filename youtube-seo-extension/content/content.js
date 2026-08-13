@@ -232,6 +232,21 @@
           </div>
         </div>
 
+        <!-- Top Best Posting Time Banner -->
+        <div id="top-best-time-banner" class="top-best-time-banner" style="display: none; margin: 6px 0; padding: 7px 10px; background: linear-gradient(135deg, rgba(245,158,11,0.18), rgba(239,68,68,0.18)); border: 1px solid rgba(245,158,11,0.4); border-radius: 8px; cursor: pointer; transition: transform 0.15s ease;" title="Bấm để xem chi tiết Lịch đăng bài trong Tab Time">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 6px;">
+            <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+              <span style="font-size: 15px; line-height: 1;">🔥</span>
+              <div style="font-size: 10px; color: #fef08a; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                Giờ đăng HOT nhất: <span id="top-best-time-val" style="color: #ffffff; font-size: 11px; font-weight: 800; background: rgba(0,0,0,0.35); padding: 2px 6px; border-radius: 4px; border: 1px solid rgba(245,158,11,0.5);">--:--</span>
+              </div>
+            </div>
+            <div id="top-best-time-sub" style="font-size: 9px; color: #fbbf24; font-weight: 600; white-space: nowrap; text-align: right;">
+              ⚡ Peak viewers
+            </div>
+          </div>
+        </div>
+
         <!-- Auto-analyze badge + Script button + Analyze button -->
         <div class="analyze-section">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 2px;">
@@ -396,6 +411,10 @@
     document.body.appendChild(panel);
 
     bindEvents();
+
+    if (state.suggestions) {
+      renderSuggestions(state.suggestions);
+    }
   }
 
   // ── Auto-expand "Hiện thêm" / "SHOW MORE" button in YouTube Studio ────────
@@ -695,11 +714,41 @@
         if (categoryCustomWrap) categoryCustomWrap.style.display = 'none';
       }
       saveCategoryForCurrentVideo();
+      updateAdviceIfPossible();
     });
 
     categoryCustomInput?.addEventListener('input', () => {
       saveCategoryForCurrentVideo();
+      updateAdviceIfPossible();
     });
+
+    // Top best posting time banner click -> Switch to Time tab
+    document.getElementById('top-best-time-banner')?.addEventListener('click', () => {
+      panel.querySelectorAll('.seo-tab').forEach(t => t.classList.remove('active'));
+      panel.querySelectorAll('.seo-tab-content').forEach(t => t.classList.remove('active'));
+      const timeTab = panel.querySelector('.seo-tab[data-tab="schedule"]');
+      if (timeTab) timeTab.classList.add('active');
+      document.getElementById('tab-schedule')?.classList.add('active');
+    });
+
+    function updateAdviceIfPossible() {
+      if (typeof PostingAdvisor !== 'undefined') {
+        try {
+          const currentTitle = getFieldValue(document.querySelector(SEL.title));
+          const advice = PostingAdvisor.getAdvice(
+            state.suggestions,
+            state.filename || '',
+            currentTitle || '',
+            state.videoScript || '',
+            state.scheduleDayOffset || 0,
+            getSelectedCategory()
+          );
+          renderScheduleAdvice(advice);
+        } catch(e) {
+          console.warn('[SEO] Advice update error:', e);
+        }
+      }
+    }
 
     // Nút Dán thể loại 1-click từ Clipboard
     pasteCategoryBtn?.addEventListener('click', async (e) => {
@@ -754,6 +803,7 @@
               if (customInput) customInput.value = savedCat;
             }
           }
+          updateAdviceIfPossible();
         });
       } catch(_) {}
     }
@@ -1257,8 +1307,42 @@
     updateScores();
   }
 
+  // ── Update Top Posting Time Banner ────────────────────────────────────────
+  function updateTopPostingTime(advice) {
+    const banner = document.getElementById('top-best-time-banner');
+    const valEl  = document.getElementById('top-best-time-val');
+    const subEl  = document.getElementById('top-best-time-sub');
+
+    if (!banner || !valEl || !subEl) return;
+
+    if (!advice || !advice.available || !advice.slots) {
+      banner.style.display = 'none';
+      return;
+    }
+
+    const available = advice.slots.filter(s => !s.isPast);
+    const bestSlot  = available.find(s => s.isBest) || available[0] || advice.slots[0];
+
+    if (bestSlot) {
+      banner.style.display = 'block';
+      const dayLabel = advice.isToday ? 'hôm nay' : advice.targetDayName;
+      valEl.textContent = `${bestSlot.time} (${dayLabel})`;
+      const countdownStr = (bestSlot.countdown && bestSlot.countdown !== 'Đã qua') ? ` • Còn ${bestSlot.countdown}` : '';
+      subEl.textContent = `⚡ Peak ${bestSlot.peakTime}${countdownStr}`;
+    } else if (advice.goldenHoursDisplay) {
+      banner.style.display = 'block';
+      const firstPeak = advice.goldenHoursDisplay.split(',')[0].trim();
+      valEl.textContent = `${firstPeak} (${advice.targetDayName})`;
+      subEl.textContent = `⚡ Peak ${firstPeak}`;
+    } else {
+      banner.style.display = 'none';
+    }
+  }
+
   // ── Render Schedule Advice ────────────────────────────────────────────────
   function renderScheduleAdvice(advice) {
+    updateTopPostingTime(advice);
+
     const el = document.getElementById('schedule-advice-content');
     if (!el) return;
 
@@ -1611,7 +1695,30 @@
   // Dùng debounce để tránh false-negative khi YouTube re-render DOM giữa các bước.
 
   let _hideDebounceTimer = null;
-  const HIDE_DEBOUNCE_MS = 2200; // chờ 2.2s trước khi thực sự xóa panel
+  const HIDE_DEBOUNCE_MS = 5000; // chờ 5s trước khi thực sự xóa panel để tránh giật khi chuyển step
+
+  // Kiểm tra xem đây có thực sự là một lượt upload / video MỚI KHÁC BẬT LÊN không
+  function isDifferentVideoSession(prevKey, newKey) {
+    if (!prevKey || !newKey) return false;
+    const pk = prevKey.toLowerCase();
+    const nk = newKey.toLowerCase();
+    if (pk === nk) return false;
+
+    // 1. Nếu cửa sổ upload dialog vẫn đang mở trên trang -> Chắc chắn là cùng 1 lượt upload video!
+    if (document.querySelector('ytcp-uploads-dialog')) {
+      return false;
+    }
+
+    // 2. Nâng cấp định danh trong cùng session (yt_init_... -> yt_file_... -> yt_video_...) -> Cùng 1 video
+    if (pk.startsWith('yt_init_') && (nk.startsWith('yt_file_') || nk.startsWith('yt_video_'))) return false;
+    if (pk.startsWith('yt_file_') && nk.startsWith('yt_video_')) return false;
+
+    // 3. Cùng loại key nhưng ID/File khác hẳn -> Thực sự đổi sang video khác
+    if (pk.startsWith('yt_video_') && nk.startsWith('yt_video_') && pk !== nk) return true;
+    if (pk.startsWith('yt_file_') && nk.startsWith('yt_file_') && pk !== nk) return true;
+
+    return false;
+  }
 
   // Kiểm tra có bất kỳ dấu hiệu nào của upload/edit flow không
   function isUploadFlowActive() {
@@ -1678,56 +1785,71 @@
         const prevKey = (state.liveKey || '').toLowerCase();
 
         if (liveKey && liveKey !== prevKey) {
-          // Chỉ khi thực sự ĐỔI SANG VIDEO MỚI KHÁC mới reset giao diện!
-          console.log('[SEO Assistant] Phát hiện đổi video mới:', prevKey, '→', liveKey);
-          state.liveKey        = liveKey;
-          state.filename       = detectFilename() || liveKey;
-          state.suggestions    = null;
-          state.autoAnalyzed   = false;
-          state.scheduleDayOffset = 0;
-          state.videoScript    = '';
+          if (isDifferentVideoSession(prevKey, liveKey)) {
+            // Chỉ khi thực sự ĐỔI SANG VIDEO MỚI KHÁC mới reset giao diện!
+            console.log('[SEO Assistant] Phát hiện đổi video mới:', prevKey, '→', liveKey);
+            state.liveKey        = liveKey;
+            state.filename       = detectFilename() || liveKey;
+            state.suggestions    = null;
+            state.autoAnalyzed   = false;
+            state.scheduleDayOffset = 0;
+            state.videoScript    = '';
 
-          // 1. Xóa sạch kết quả cũ, reset các tab về trạng thái chờ bấm Phân tích AI
-          clearShimmer();
+            // 1. Xóa sạch kết quả cũ, reset các tab về trạng thái chờ bấm Phân tích AI
+            clearShimmer();
 
-          // 2. Kiểm tra kịch bản & thể loại riêng của video MỚI (nếu có)
-          const storageKey = `yt_script_${liveKey.replace(/[^\w]/g, '_')}`;
-          try {
-            loadCategoryForCurrentVideo();
-            chrome.storage.local.get([storageKey], res => {
-              if (res && res[storageKey]) {
-                state.videoScript = res[storageKey];
-              }
-              const scriptTextarea = document.getElementById('script-textarea');
-              if (scriptTextarea) scriptTextarea.value = state.videoScript || '';
-              const btn = document.getElementById('seo-gear-btn');
-              const icon = document.getElementById('script-btn-icon');
-              const text = document.getElementById('script-btn-text');
-              const badgeFooter = document.getElementById('rulebook-badge-footer');
-              if (!state.videoScript) {
-                if (btn) btn.classList.remove('has-script');
-                if (icon) icon.textContent = '📝';
-                if (text) text.textContent = 'Thêm Kịch bản / Nội dung Video';
-                if (badgeFooter) {
-                  badgeFooter.style.flexDirection = 'row';
-                  badgeFooter.style.alignItems = 'center';
-                  badgeFooter.innerHTML = `<span class="rulebook-icon">📘</span><span>Đã áp dụng quy tắc <strong>YouTube SEO Rulebook v1.0</strong></span>`;
+            // 2. Kiểm tra kịch bản & thể loại riêng của video MỚI (nếu có)
+            const storageKey = `yt_script_${liveKey.replace(/[^\w]/g, '_')}`;
+            try {
+              loadCategoryForCurrentVideo();
+              chrome.storage.local.get([storageKey], res => {
+                if (res && res[storageKey]) {
+                  state.videoScript = res[storageKey];
                 }
-              }
-            });
-          } catch(_) {}
+                const scriptTextarea = document.getElementById('script-textarea');
+                if (scriptTextarea) scriptTextarea.value = state.videoScript || '';
+                const btn = document.getElementById('seo-gear-btn');
+                const icon = document.getElementById('script-btn-icon');
+                const text = document.getElementById('script-btn-text');
+                const badgeFooter = document.getElementById('rulebook-badge-footer');
+                if (!state.videoScript) {
+                  if (btn) btn.classList.remove('has-script');
+                  if (icon) icon.textContent = '📝';
+                  if (text) text.textContent = 'Thêm Kịch bản / Nội dung Video';
+                  if (badgeFooter) {
+                    badgeFooter.style.flexDirection = 'row';
+                    badgeFooter.style.alignItems = 'center';
+                    badgeFooter.innerHTML = `<span class="rulebook-icon">📘</span><span>Đã áp dụng quy tắc <strong>YouTube SEO Rulebook v1.0</strong></span>`;
+                  }
+                }
+              });
+            } catch(_) {}
 
-          // 3. Cập nhật badge hiển thị file tên mới
-          const fnameEl = document.getElementById('detected-filename');
-          const badgeEl = document.getElementById('detected-file-badge');
-          if (state.filename) {
-            if (badgeEl) badgeEl.style.display = 'inline-block';
-            if (fnameEl) { fnameEl.style.display = 'block'; fnameEl.textContent = `File: ${state.filename}`; }
+            // 3. Cập nhật badge hiển thị file tên mới
+            const fnameEl = document.getElementById('detected-filename');
+            const badgeEl = document.getElementById('detected-file-badge');
+            if (state.filename) {
+              if (badgeEl) badgeEl.style.display = 'inline-block';
+              if (fnameEl) { fnameEl.style.display = 'block'; fnameEl.textContent = `File: ${state.filename}`; }
+            }
+          } else {
+            // Cùng 1 video upload session (nâng cấp định danh từ temp key sang filename/video ID)
+            // Cập nhật liveKey và filename mà KHÔNG XÓA gợi ý state.suggestions!
+            state.liveKey = liveKey;
+            const newFname = detectFilename();
+            if (newFname) state.filename = newFname;
+
+            const fnameEl = document.getElementById('detected-filename');
+            const badgeEl = document.getElementById('detected-file-badge');
+            if (state.filename) {
+              if (badgeEl) badgeEl.style.display = 'inline-block';
+              if (fnameEl) { fnameEl.style.display = 'block'; fnameEl.textContent = `File: ${state.filename}`; }
+            }
           }
         }
       }
     } else {
-      // Không thấy dialog → debounce 2.2s rồi mới xóa
+      // Không thấy dialog → debounce 5s rồi mới xóa
       if (state.panelInjected && !_hideDebounceTimer) {
         _hideDebounceTimer = setTimeout(() => {
           _hideDebounceTimer = null;
