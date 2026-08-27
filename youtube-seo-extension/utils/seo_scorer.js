@@ -76,6 +76,24 @@ const SEOScorer = (() => {
       total += 1;
     }
 
+    // 6. Clickbait Detection — Penalty (-10 đến -20 điểm) [Rulebook Mục 13]
+    const hardClickbaitPhrases = [
+      'không thể tin', 'bạn sẽ không tin', 'shock', 'kinh khủng', '100%', 'chắc chắn viral',
+      'triệu view', 'xem ngay kẻo tiếc', 'ai cũng phải xem', 'cấm xem'
+    ];
+    const softClickbaitPhrases = [
+      'bạn sẽ khóc', 'ai xem cũng khóc', 'không ai ngờ tới', 'làm điều không tưởng'
+    ];
+    const hasHardClickbait = hardClickbaitPhrases.some(p => lTitle.includes(p));
+    const hasSoftClickbait = softClickbaitPhrases.some(p => lTitle.includes(p));
+    if (hasHardClickbait) {
+      checks.push({ label: '🔴 Clickbait nghiêm trọng — Penalty -20đ', pass: false, points: -20, hint: 'Loại bỏ ngay: cam kết gây hiểu lầm làm hại retention' });
+      total -= 20;
+    } else if (hasSoftClickbait) {
+      checks.push({ label: '🟠 Dấu hiệu Clickbait — Penalty -10đ', pass: false, points: -10, hint: 'Kiểm tra lại: title có hứa hẹn điều video không cung cấp không?' });
+      total -= 10;
+    }
+
     return {
       score: total,
       maxScore: 35,
@@ -152,10 +170,27 @@ const SEOScorer = (() => {
       checks.push({ label: 'Chưa có lời kêu gọi hành động (CTA)', pass: false, points: 0, hint: 'Thêm kêu gọi Like, Đăng ký kênh' });
     }
 
-    // 6. Chapters / Timestamps (3 điểm bonus / optional)
-    if (/\d{1,2}:\d{2}/.test(text)) {
-      checks.push({ label: 'Có phân đoạn Chapters / Timestamps', pass: true, points: 3 });
-      total += 3;
+    // 6. Chapters / Timestamps (3 điểm — Rulebook Mục 8)
+    const hasTimestamps = /\d{1,2}:\d{2}/.test(text);
+    if (hasTimestamps) {
+      const tsCount = (text.match(/\d{1,2}:\d{2}/g) || []).length;
+      if (tsCount >= 3) {
+        checks.push({ label: `Có Chapters đầy đủ (${tsCount} timestamps)`, pass: true, points: 3 });
+        total += 3;
+      } else {
+        checks.push({ label: `Chapters chưa đủ (${tsCount}/3 timestamps tối thiểu)`, pass: false, points: 1, hint: 'Cần ít nhất 3 timestamps, bắt đầu từ 00:00' });
+        total += 1;
+      }
+    }
+    // Không phạt video không có chapters — Rulebook cho phép bỏ qua
+
+    // 7. Freshness Bonus — dành cho News/Esports/Events (Rulebook Mục 14)
+    const freshnessKeywords = ['mới nhất', 'hôm nay', 'vừa', 'ngày', 'tháng', 'năm', '2024', '2025',
+      'lck', 'vcs', 'msi', 'worlds', 'patch', 'transfer', 'roster', 'kết quả', 'tỷ số', 'trận'];
+    const hasFreshness = freshnessKeywords.some(w => (desc || '').toLowerCase().includes(w));
+    if (hasFreshness) {
+      checks.push({ label: '✦ Freshness Bonus: Nội dung thời sự / Esports', pass: true, points: 2 });
+      total += 2;
     }
 
     return {
@@ -263,9 +298,9 @@ const SEOScorer = (() => {
     const tagsRes    = scoreTags(tagsString, keywords);
 
     const rawScore = titleRes.score + descRes.score + hashtagRes.score + tagsRes.score; // Max 85
-    const overallScore = Math.min(Math.round((rawScore / 85) * 100), 100);
+    const overallScore = Math.min(Math.max(Math.round((rawScore / 85) * 100), 0), 100);
 
-    // Rulebook Grade Scale (Section 30 of Rulebook v1.0)
+    // Rulebook Grade Scale
     let grade = 'F';
     let gradeColor = '#ef4444';
     let gradeDesc = 'Cần tối ưu lại';
@@ -278,12 +313,65 @@ const SEOScorer = (() => {
     else if (overallScore >= 60) { grade = 'C';  gradeColor = '#f59e0b'; gradeDesc = 'Cần cải thiện'; }
     else if (overallScore >= 50) { grade = 'D';  gradeColor = '#f97316'; gradeDesc = 'Yếu'; }
 
+    // ─── Priority Fixes Engine (Rulebook Mục 20) ──────────────────────────────
+    // Phân loại lỗi theo 4 mức: 🔴 Critical, 🟠 Important, 🟡 Improvement, 🟢 Good
+    const priorityFixes = [];
+
+    // --- 🔴 Critical ---
+    const hasClickbaitPenalty = titleRes.details.some(d => d.label.includes('Clickbait'));
+    if (hasClickbaitPenalty) {
+      priorityFixes.push({ level: '🔴', label: 'Loại bỏ Clickbait khỏi tiêu đề ngay — ảnh hưởng nghiêm trọng đến retention và ranking' });
+    }
+    if (!title || title.trim().length < 10) {
+      priorityFixes.push({ level: '🔴', label: 'Chưa có Tiêu đề — bắt buộc phải nhập tiêu đề' });
+    }
+    if (!description || description.trim().length < 30) {
+      priorityFixes.push({ level: '🔴', label: 'Chưa có Mô tả — bắt buộc điền mô tả để YouTube index đúng chủ đề' });
+    }
+
+    // --- 🟠 Important ---
+    if (titleRes.score < 20) {
+      priorityFixes.push({ level: '🟠', label: 'Tiêu đề yếu — cần đặt từ khóa chính ở đầu và thêm Hook hấp dẫn' });
+    }
+    if (!titleRes.details.some(d => d.pass && d.points >= 10)) {
+      priorityFixes.push({ level: '🟠', label: 'Từ khóa chính chưa xuất hiện ở phần đầu tiêu đề (0–20 ký tự)' });
+    }
+    if (descRes.score < 15) {
+      priorityFixes.push({ level: '🟠', label: 'Mô tả quá ngắn hoặc thiếu từ khóa chính ở đầu — cần bổ sung' });
+    }
+    if (!descRes.details.some(d => d.pass && d.label.includes('CTA'))) {
+      priorityFixes.push({ level: '🟠', label: 'Chưa có lời kêu gọi hành động (CTA) — thêm "Like, Đăng ký kênh"' });
+    }
+
+    // --- 🟡 Improvement ---
+    const titleLen = (title || '').trim().length;
+    if (titleLen > 0 && (titleLen < 40 || titleLen > 65)) {
+      priorityFixes.push({ level: '🟡', label: `Độ dài tiêu đề ${titleLen} ký tự — tối ưu nhất là 40–65 ký tự` });
+    }
+    if (hashtagRes.count === 0) {
+      priorityFixes.push({ level: '🟡', label: 'Chưa có Hashtag — thêm 2–5 hashtag vào ô Mô tả' });
+    } else if (hashtagRes.count > 10) {
+      priorityFixes.push({ level: '🟡', label: `Quá nhiều Hashtag (${hashtagRes.count}) — rút gọn còn 3–5 cái liên quan nhất` });
+    }
+    if (tagsRes.score < 7) {
+      priorityFixes.push({ level: '🟡', label: 'Thẻ từ khóa chưa tối ưu — đặt từ khóa chính ở Thẻ đầu tiên' });
+    }
+
+    // --- 🟢 Good (chỉ hiện khi điểm cao) ---
+    if (overallScore >= 80 && priorityFixes.length === 0) {
+      priorityFixes.push({ level: '🟢', label: 'Metadata đang ở mức tốt — có thể tinh chỉnh thêm Hook và Secondary Keywords' });
+    }
+    if (overallScore >= 90) {
+      priorityFixes.push({ level: '🟢', label: 'SEO Score xuất sắc — tiếp tục duy trì chất lượng metadata này' });
+    }
+
     return {
       overall: { score: overallScore, grade, gradeColor, gradeDesc, rawScore, maxRawScore: 85 },
       title: titleRes,
       description: descRes,
       hashtags: hashtagRes,
-      tags: tagsRes
+      tags: tagsRes,
+      priorityFixes
     };
   }
 

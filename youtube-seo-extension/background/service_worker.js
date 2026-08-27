@@ -1,15 +1,22 @@
-// ─── YouTube SEO Assistant — Background Service Worker ───────────────────────
-// Gọi Gemini API, quản lý API key rotation, trả kết quả cho content script
+// ─── Social Video SEO Assistant — Background Service Worker ───────────────────
+// Hỗ trợ cả YouTube Studio & Facebook Reels, quản lý API key rotation
 
 'use strict';
 
 // ─── Message Listener ─────────────────────────────────────────────────────────
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.type === 'ANALYZE_VIDEO') {
-    const { filename, contextHint, manualDesc, isRefresh, tone } = message;
-    handleAnalyze({ filename, contextHint, manualDesc, isRefresh, tone })
+    const { filename, contextHint, manualDesc, manualCategory, isRefresh, tone, platform = 'youtube' } = message;
+    handleAnalyze({ filename, contextHint, manualDesc, manualCategory, isRefresh, tone, platform })
       .then(result => sendResponse(result))
-      .catch(err => sendResponse({ suggestions: ruleBased(filename, 'vi'), source: 'rule-based (crash)', error: err.message }));
+      .catch(err => {
+        const fallbackFn = platform === 'facebook' ? ruleBasedFacebook : ruleBased;
+        sendResponse({
+          suggestions: fallbackFn(filename, 'vi', contextHint, manualCategory),
+          source: 'rule-based (crash)',
+          error: err.message
+        });
+      });
     return true; // async response
   }
 
@@ -25,26 +32,33 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 // ─── Main Handler ─────────────────────────────────────────────────────────────
-async function handleAnalyze({ filename, contextHint, manualDesc, manualCategory, isRefresh, tone }) {
+async function handleAnalyze({ filename, contextHint, manualDesc, manualCategory, isRefresh, tone, platform = 'youtube' }) {
   const storage = await getStorage();
   const lang = storage.language || 'vi';
 
   const apiKey = pickKey(storage);
   if (!apiKey) {
-    console.log('[SEO] Không có API key → rule-based với kịch bản');
-    return { suggestions: ruleBased(filename, lang, contextHint, manualCategory), source: 'rule-based (no-key)' };
+    console.log(`[SEO ${platform}] Không có API key → rule-based`);
+    const fallbackFn = platform === 'facebook' ? ruleBasedFacebook : ruleBased;
+    return {
+      suggestions: fallbackFn(filename, lang, contextHint, manualCategory),
+      source: 'rule-based (no-key)'
+    };
   }
 
-  const prompt = buildPrompt(filename, contextHint, lang, isRefresh, tone, manualCategory);
+  const prompt = platform === 'facebook'
+    ? buildPromptFacebook(filename, contextHint, lang, isRefresh, tone, manualCategory)
+    : buildPrompt(filename, contextHint, lang, isRefresh, tone, manualCategory);
 
   // Thử tất cả key theo chiến lược rotation
   const allKeys = getAllKeys(storage);
   const exhaust = storage.exhaustedKeys || [];
-  const ordered = [...allKeys.filter(k => !exhaust.includes(k)),
-  ...allKeys.filter(k => exhaust.includes(k))]; // exhausted keys cuối
+  const ordered = [
+    ...allKeys.filter(k => !exhaust.includes(k)),
+    ...allKeys.filter(k => exhaust.includes(k))
+  ];
 
   let lastErr = '';
-  // Các model Gemini hỗ trợ chính thức hiện hành năm 2026
   const modelsToTry = [
     'gemini-3.5-flash',
     'gemini-3.5-flash-lite',
@@ -71,7 +85,6 @@ async function handleAnalyze({ filename, contextHint, manualDesc, manualCategory
         }
 
         if (result.status === 404) {
-          // Model không khả thi với key này, thử model tiếp theo trong danh sách
           continue;
         }
 
@@ -97,9 +110,13 @@ async function handleAnalyze({ filename, contextHint, manualDesc, manualCategory
     }
   }
 
-  // Nếu tất cả key & model đều thất bại -> fallback rule-based với kịch bản
-  console.warn('[SEO] Tất cả key thất bại → fallback rule-based. Lỗi cuối:', lastErr);
-  return { suggestions: ruleBased(filename, lang, contextHint), source: `rule-based (api-error: ${lastErr})` };
+  // Nếu tất cả key & model đều thất bại -> fallback rule-based
+  console.warn(`[SEO ${platform}] Tất cả key thất bại → fallback rule-based. Lỗi cuối:`, lastErr);
+  const fallbackFn = platform === 'facebook' ? ruleBasedFacebook : ruleBased;
+  return {
+    suggestions: fallbackFn(filename, lang, contextHint, manualCategory),
+    source: `rule-based (api-error: ${lastErr})`
+  };
 }
 
 // ─── Storage Helpers ────────────────────────────────────────────────────────
@@ -174,7 +191,163 @@ async function callGemini(apiKey, prompt, model, isRefresh = false) {
   });
 }
 
-// ─── Prompt builder (Triển khai YouTube SEO Rulebook v1.0) ───────────────────
+// ─── Prompt builder cho Facebook Reels (Facebook Content Rulebook v1.1) ──────
+function buildPromptFacebook(filename, contextHint, lang, isRefresh = false, tone = '', manualCategory = '') {
+  const vi = lang === 'vi';
+  const intro = vi ? 'Trả lời hoàn toàn bằng Tiếng Việt.' : 'Reply entirely in English.';
+  const categoryInstruction = manualCategory
+    ? `\nTHỂ LOẠI / CHỦ ĐỀ CHÍNH XÁC CỦA VIDEO LÀ: **${manualCategory}**.\nBẮT BUỘC: Toàn bộ Caption/Hashtags BẮT BUỘC PHẢI BÁM SÁT THỂ LOẠI **${manualCategory}**!`
+    : '';
+  const ctx = [
+    filename ? (vi ? `Tên file / tiêu đề video: ${filename}` : `Filename/title: ${filename}`) : '',
+    contextHint ? (vi ? `Nội dung / Kịch bản chi tiết:\n${contextHint}` : `Script/context:\n${contextHint}`) : ''
+  ].filter(Boolean).join('\n\n');
+
+  const toneInstruction = tone ? `\nGIỌNG ĐIỆU (TONE): Viết Caption theo phong cách: **${tone}**.` : '';
+
+  const refreshPrompt = isRefresh ? `
+YÊU CẦU LÀM MỚI (REGENERATE):
+- Tạo 5 Caption MỚI HOÀN TOÀN với hook khác nhau, không lặp ý cũ.
+- Tạo bộ Hashtag MỚI — thay đổi mix Broad/Niche/Entity.
+- Seed ngẫu nhiên: ${Date.now()}_${Math.random().toString(36).substring(2, 7)}
+` : '';
+
+  return `${intro}${categoryInstruction}${toneInstruction}
+
+Bạn là Chuyên gia Facebook Reels Content Creator và Distribution Strategist.
+Nhiệm vụ: Tạo Caption Hook mạnh, Hashtag mix chuẩn cho Facebook Reels dựa trên FACEBOOK CONTENT RULEBOOK v1.1.
+
+⚠️ FACEBOOK KHÁC HOÀN TOÀN YOUTUBE — KHÔNG áp dụng tư duy SEO YouTube:
+- Caption KHÔNG phải mô tả dài 150–300 từ để index keyword.
+- KHÔNG có Search Intent, Keyword density, Chapters như YouTube.
+- Phân phối dựa trên: Retention → Engagement tự nhiên → Share → Reach.
+- Hook trong Caption mới là yếu tố quyết định người xem dừng lại.
+
+BỘ QUY TẮC FACEBOOK CONTENT RULEBOOK v1.1:
+
+1. CAPTION / HOOK RULES — Chuẩn hóa độ dài (QUAN TRỌNG NHẤT):
+   - Hook PHẢI ≤ 80 ký tự (an toàn trên mọi thiết bị di động, không bị cắt "Xem thêm").
+   - Toàn bộ Caption (Hook + CTA) ≤ 180–200 ký tự. TUYỆT ĐỐI KHÔNG vượt 200 ký tự.
+   - 5 phong cách Hook hiệu quả:
+     a) QUESTION: Câu hỏi tranh luận ("Pha này xử lý vậy đã chuẩn chưa anh em? 🤔")
+     b) STATEMENT: Khẳng định bất ngờ ("T1 vừa làm điều chưa ai làm được 🔥")
+     c) DRAMATIC: Kịch tính/Cảm xúc ("Khoảnh khắc cả đội không ai tin nổi.")
+     d) DATA: Số liệu/Kết quả nổi bật ("3 giây. 1 pha xử lý. Đổi cục diện.")
+     e) TREND: Viral phrase/Hài hước phù hợp ngôn ngữ đang viral.
+   - Dùng 1–3 emoji phù hợp, đặt đầu hoặc cuối câu.
+
+2. NATURAL ENGAGEMENT — CTA KHÔNG BỊ PHẠT (Cực kỳ quan trọng):
+   ⛔ Facebook phát hiện và phạt nặng "Engagement Bait" từ 2018:
+      - Tag Bait:     "Tag ngay đứa bạn..."     → BỊ PHẠT PHÂN PHỐI
+      - Share Bait:   "Share cho mọi người!"   → BỊ PHẠT PHÂN PHỐI
+      - React Bait:   "Like nếu đồng ý..."     → BỊ PHẠT PHÂN PHỐI
+      - Comment Bait: "Bình luận YES nếu..."   → BỊ PHẠT PHÂN PHỐI
+   ✅ Dùng CTA kích thích thảo luận TỰ NHIÊN — KHÔNG ép buộc:
+      - "Pha này xử lý vậy đã chuẩn chưa anh em?" (câu hỏi tranh luận thực)
+      - "Ai xem xong cũng phải xem lại lần 2 😄" (curiosity tự nhiên)
+      - "Bạn dự đoán kết quả tiếp theo thế nào?" (engagement thực)
+      - "Bình luận dưới xem anh em nghĩ sao 👇" (mời thảo luận, không ép)
+   ⛔ KHÔNG ĐƯỢC dùng "Subscribe", "Đăng ký kênh" (ngôn ngữ YouTube).
+
+3. ENTITY RULES: Nhận diện và đưa vào caption/hashtag tự nhiên:
+   tên đội tuyển, tuyển thủ, giải đấu, game, ca sĩ, nhân vật, sự kiện.
+
+4. HASHTAG MIX STRATEGY (3 loại bắt buộc):
+   - Broad/Viral (2–3 cái): #Reels #Trending #ViralVideo → Reach đại trà
+   - Niche/Topic (2–3 cái): #Esports #LMHT #Gaming → Đúng cộng đồng
+   - Entity/Specific (1–2 cái): #T1 #Faker #LCK → Nhắm đúng fan
+   - Tổng: 3–8 hashtag. Đặt SAU caption (xuống dòng). Không trộn vào câu.
+   - TRÁNH: hashtag không liên quan, hashtag trắng.
+
+5. AUDIO SUGGESTION (Mới v1.1):
+   Gợi ý thể loại nhạc/audio nền phù hợp với nội dung video (không bắt buộc dùng).
+   Điền vào trường "audio_suggestion". Để trống "" nếu không liên quan.
+
+6. FRESHNESS (Esports/News/Events): Đề cập sự kiện cụ thể. KHÔNG bịa số liệu.
+
+7. ANTI-CLICKBAIT: Hook tò mò được phép — KHÔNG hứa hẹn điều video không có.
+   Facebook giảm phân phối với nội dung misleading.
+
+8. PRIORITY FIXES: 🔴 Critical | 🟠 Important | 🟡 Improvement | 🟢 Good
+
+THÔNG TIN & KỊCH BẢN VIDEO:
+${ctx || (vi ? 'Không có thông tin cụ thể, hãy phân tích dựa theo tên file/tiêu đề' : 'No specific info')}
+${refreshPrompt}
+
+Trả về DUY NHẤT 1 chuỗi JSON hợp lệ (không chứa thẻ markdown codeblock):
+{
+  "primary_keyword": "<chủ đề / thực thể chính của video>",
+  "content_goal": "VIRAL / ENGAGEMENT / AWARENESS / ENTERTAINMENT / TRENDING",
+  "entities": ["<entity 1>", "<entity 2>"],
+  "audio_suggestion": "<gợi ý âm thanh/nhạc nền phù hợp, để trống nếu không có>",
+  "titles": [
+    {
+      "text": "<Hook ≤ 80 ký tự — an toàn di động>",
+      "full_caption": "<Hook + Natural CTA, tổng ≤ 200 ký tự>",
+      "score": 95,
+      "reason": "<lý do hook hiệu quả>",
+      "hook_type": "QUESTION"
+    },
+    {
+      "text": "<Hook ≤ 80 ký tự — khẳng định bất ngờ>",
+      "full_caption": "<Hook + Natural CTA, tổng ≤ 200 ký tự>",
+      "score": 92,
+      "reason": "<lý do hook hiệu quả>",
+      "hook_type": "STATEMENT"
+    },
+    {
+      "text": "<Hook ≤ 80 ký tự — kịch tính>",
+      "full_caption": "<Hook + Natural CTA, tổng ≤ 200 ký tự>",
+      "score": 88,
+      "reason": "<lý do hook hiệu quả>",
+      "hook_type": "DRAMATIC"
+    },
+    {
+      "text": "<Hook ≤ 80 ký tự — số liệu/kết quả>",
+      "full_caption": "<Hook + Natural CTA, tổng ≤ 200 ký tự>",
+      "score": 85,
+      "reason": "<lý do hook hiệu quả>",
+      "hook_type": "DATA"
+    },
+    {
+      "text": "<Hook ≤ 80 ký tự — trend/hài hước>",
+      "full_caption": "<Hook + Natural CTA, tổng ≤ 200 ký tự>",
+      "score": 82,
+      "reason": "<lý do hook hiệu quả>",
+      "hook_type": "TREND"
+    }
+  ],
+  "hashtags": [
+    {"text": "<hashtag_broad_1>", "score": 90, "type": "broad"},
+    {"text": "<hashtag_broad_2>", "score": 88, "type": "broad"},
+    {"text": "<hashtag_niche_1>", "score": 95, "type": "niche"},
+    {"text": "<hashtag_niche_2>", "score": 92, "type": "niche"},
+    {"text": "<hashtag_entity_1>", "score": 96, "type": "entity"},
+    {"text": "<hashtag_entity_2>", "score": 93, "type": "entity"}
+  ],
+  "tags": [
+    {"text": "<từ khóa Facebook 1>", "score": 90},
+    {"text": "<từ khóa Facebook 2>", "score": 85},
+    {"text": "<từ khóa Facebook 3>", "score": 80}
+  ],
+  "keywords": ["<chủ đề chính>", "<entity chính>", "<từ khóa phụ>"],
+  "warnings": ["<cảnh báo engagement bait hoặc clickbait nếu có, để trống nếu không>"],
+  "priority_fixes": [
+    {"level": "🔴", "label": "<Critical: hook > 80 ký tự / caption > 200 ký tự / engagement bait>"},
+    {"level": "🟠", "label": "<Important: thiếu hashtag niche / entity / hook quá yếu>"},
+    {"level": "🟡", "label": "<Improvement: thiếu emoji / CTA có thể tự nhiên hơn>"},
+    {"level": "🟢", "label": "<Good: điểm tốt đang duy trì>"}
+  ],
+  "video_summary": {
+    "category": "<Esports / Giải Trí / Âm Nhạc / Thể Thao / Vlog / News / Lifestyle>",
+    "summary": "<Tóm tắt 1–2 câu nội dung thước phim>",
+    "core_focus": "<Điểm nhấn thu hút nhất — cơ sở cho hook mạnh nhất>"
+  }
+}
+`;
+}
+
+// ─── Prompt builder cho YouTube ─────────────────────────────────────────────
 function buildPrompt(filename, contextHint, lang, isRefresh = false, tone = '', manualCategory = '') {
   const vi = lang === 'vi';
   const intro = vi ? 'Trả lời hoàn toàn bằng Tiếng Việt.' : 'Reply entirely in English.';
@@ -216,6 +389,10 @@ BỘ QUY TẮC SEO BẮT BUỘC:
 6. Thẻ (Tags) & Hashtags phải RIÊNG BIỆT và BÁM SÁT 100% THEO CHỦ ĐỀ/NỘI DUNG VIDEO NÀY:
    - "hashtags": BẮT BUỘC 6-8 hashtag viết liền không khoảng trắng, bám sát trực tiếp vào tên thực thể, nhân vật, chủ đề, hoặc nội dung chính của video. TUYỆT ĐỐI KHÔNG DÙNG HASHTAG CHUNG CHUNG VÔ NGHĨA (#youtube, #video, #new, #trending, #update, #tips, #review, #vlog, #short) TRỪ KHI VIDEO THỰC SỰ LÀ NỘI DUNG HƯỚNG DẪN MẸO HOẶC REVIEW SẢN PHẨM.
    - "tags": 6-8 cụm từ khóa tìm kiếm chi tiết người dùng thường gõ khi tìm kiếm video chủ đề này.
+7. ENTITY RULES (Rulebook Mục 4): Nhận diện và sử dụng tự nhiên các thực thể quan trọng: tên đội tuyển, tuyển thủ, giải đấu, game, sự kiện, đối thủ, kết quả thi đấu. Entity phải xuất hiện tự nhiên trong title và mô tả, KHÔNG nhồi nhét.
+8. FRESHNESS RULES (Rulebook Mục 14): Với nội dung News, Esports, Sports, Events, Tournament, Patch, Transfer — BẮT BUỘC ưu tiên Event + Kết quả/Tỷ số + Entity liên quan + Trạng thái hiện tại khi dữ liệu có sẵn. TUYỆT ĐỐI không bịa ngày, tỷ số, số liệu, tên giải đấu.
+9. CLICKBAIT PENALTY (Rulebook Mục 13): Curiosity và Hook là TỐT — nhưng title/description KHÔNG ĐƯỢC hứa hẹn điều mà video không cung cấp. Nếu nội dung video không thực sự gây sốc/kinh hoàng/không thể tin, ĐỪNG dùng những từ đó. Penalty nội bộ: -10 đến -30 điểm.
+10. PRIORITY FIXES (Rulebook Mục 20): Trong trường "priority_fixes", phân loại lỗi theo 4 mức: 🔴 Critical (phải sửa ngay), 🟠 Important (nên sửa), 🟡 Improvement (có thể cải thiện), 🟢 Good (đang tốt).
 
 THÔNG TIN & KỊCH BẢN VIDEO DÙNG ĐỂ PHÂN TÍCH:
 ${ctx || (vi ? 'Không có thông tin cụ thể, hãy phân tích dựa theo tên file/tiêu đề' : 'No specific info')}
@@ -224,7 +401,8 @@ ${refreshPrompt}
 Trả về DUY NHẤT 1 chuỗi JSON hợp lệ theo đúng cấu trúc schema sau (không chứa thẻ markdown codeblock):
 {
   "primary_keyword": "<từ khóa chính của video>",
-  "search_intent": "SEARCH / CURIOSITY / HIGHLIGHT / ANALYSIS",
+  "search_intent": "SEARCH / CURIOSITY / HIGHLIGHT / ANALYSIS / NEWS / ENTERTAINMENT",
+  "entities": ["<tên đội/tuyển thủ/giải đấu/nhân vật chính>", "<entity 2>"],
   "titles": [
     {"text": "<Tiêu đề 1 tối ưu tìm kiếm (Search-focused)>", "score": 92, "reason": "Tối ưu tìm kiếm theo từ khóa chính"},
     {"text": "<Tiêu đề 2 kích thích tò mò (Curiosity-focused)>", "score": 88, "reason": "Tạo hook tò mò thu hút click"},
@@ -248,8 +426,15 @@ Trả về DUY NHẤT 1 chuỗi JSON hợp lệ theo đúng cấu trúc schema s
     {"text": "<cụm từ khóa tìm kiếm 5>", "score": 75}
   ],
   "keywords": ["<từ khóa chính>", "<từ khóa phụ 1>", "<từ khóa phụ 2>"],
+  "warnings": ["<cảnh báo clickbait hoặc dữ liệu bịa nếu có, để trống nếu không có vấn đề>"],
+  "priority_fixes": [
+    {"level": "🔴", "label": "<lỗi Critical cần sửa ngay nếu có>"},
+    {"level": "🟠", "label": "<lỗi Important nên sửa nếu có>"},
+    {"level": "🟡", "label": "<điểm Improvement có thể cải thiện nếu có>"},
+    {"level": "🟢", "label": "<điểm tốt đang duy trì nếu có>"}
+  ],
   "video_summary": {
-    "category": "<Thể loại cụ thể của video này (Ví dụ: Giải Trí / Vlog / Tình Cảm Gia Đình / Hướng Dẫn / Highlight)>",
+    "category": "<Thể loại cụ thể của video này (Ví dụ: Giải Trí / Vlog / Tình Cảm Gia Đình / Hướng Dẫn / Highlight / Esports / News)>",
     "summary": "<Tóm tắt 2-3 câu ngắn gọn tổng hợp nội dung bài đăng>",
     "core_focus": "<Trọng tâm chính nhất của video này (điểm nhấn quan trọng nhất, nhân vật, thông điệp hoặc sự kiện)>"
   }
@@ -266,18 +451,16 @@ function parseJSON(text) {
   try {
     return JSON.parse(clean);
   } catch (err) {
-    // Thử lọc bỏ các ký tự xuống dòng / control character không hợp lệ trong chuỗi JSON
     const sanitized = clean.replace(/[\u0000-\u001F]+/g, ' ');
     return JSON.parse(sanitized);
   }
 }
 
-// --- Smart Vietnamese Title Beautifier & Theme Generator --------------------
+// ─── Smart Vietnamese Title Beautifier & Theme Generator ────────────────────
 function parseVietnameseTitle(filename) {
   const clean = (filename || 'Video').replace(/\.[^/.]+$/, '').replace(/[_\-]+/g, ' ').trim();
   const lower = clean.toLowerCase();
 
-  // Matched themes
   if (lower.includes('me') || lower.includes('nho') || lower.includes('gia dinh') || lower.includes('family') || lower.includes('que') || lower.includes('nha') || lower.includes('tinh cam') || lower.includes('tam su')) {
     return {
       titleFormatted: 'Nơi Nhỏ Mang Tên Mẹ / Tình Cảm Gia Đình',
@@ -323,7 +506,6 @@ function parseVietnameseTitle(filename) {
     };
   }
 
-  // Fallback general
   const formatted = clean.charAt(0).toUpperCase() + clean.slice(1);
   return {
     titleFormatted: formatted,
@@ -333,7 +515,84 @@ function parseVietnameseTitle(filename) {
   };
 }
 
-// ─── Smart Rule-based fallback (Tuân thủ YouTube SEO Rulebook v1.0) ─────────
+// ─── Rule-based Fallback cho Facebook Reels ──────────────────────────────────
+function ruleBasedFacebook(filename, lang, contextHint = '', manualCategory = '') {
+  const parsedInfo = parseVietnameseTitle(filename);
+  if (manualCategory) parsedInfo.category = manualCategory;
+  const displayTitle = parsedInfo.titleFormatted || filename || 'Thước Phim';
+  const baseTag = displayTitle.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+  const cleanBase = baseTag.replace(/\s+/g, '');
+
+  let scriptSummary = '';
+  if (contextHint && contextHint.trim()) {
+    const lines = contextHint.split(/[\n.!?]+/).map(s => s.trim()).filter(s => s.length > 5 && s.length < 80);
+    if (lines.length > 0) scriptSummary = lines[Math.floor(Math.random() * lines.length)];
+  }
+
+  const isFamilyTheme = parsedInfo.category.includes('Gia Đình') || displayTitle.toLowerCase().includes('me') || displayTitle.toLowerCase().includes('nho');
+
+  const titles = isFamilyTheme ? [
+    { text: `${displayTitle} – Khoảnh khắc chạm đến trái tim ❤️`, score: 95, reason: 'Hook cảm xúc chạm lòng người xem' },
+    { text: `Có những góc nhỏ bình yên mang tên Mẹ... Bạn còn nhớ không?`, score: 92, reason: 'Câu hỏi kích thích tương tác bình luận' },
+    { text: `${displayTitle} | Lời tự tình đong đầy ký ức tuổi thơ`, score: 88, reason: 'Kịch tính & sâu lắng' },
+    { text: `Xem clip này mà nhớ nhà, nhớ Mẹ da diết 🥺`, score: 85, reason: 'Tạo sự đồng cảm mạnh mẽ' },
+    { text: `${displayTitle} – Thông điệp ý nghĩa gửi gắm yêu thương`, score: 80, reason: 'Ngắn gọn, trực diện' }
+  ] : [
+    { text: scriptSummary ? `${displayTitle}: ${scriptSummary} 🔥` : `${displayTitle} – Xem hết để không bỏ lỡ pha xử lý đỉnh cao! 🔥`, score: 95, reason: 'Hook tò mò giữ chân người xem' },
+    { text: `Bạn đã bao giờ thấy điều này chưa? ${displayTitle} cực đỉnh!`, score: 90, reason: 'Câu hỏi khơi gợi tò mò' },
+    { text: `${displayTitle} | Khoảnh khắc kịch tính đến nghẹt thở ⚡`, score: 88, reason: 'Nhấn mạnh điểm nhấn kịch tính' },
+    { text: `Tổng hợp diễn biến đỉnh nhất về ${displayTitle} 🎬`, score: 85, reason: 'Thu hút người xem Reels' },
+    { text: `${displayTitle} – Highlight không thể bỏ lỡ!`, score: 80, reason: 'Ngắn gọn, súc tích' }
+  ];
+
+  const hashtags = isFamilyTheme ? [
+    { text: 'NoiNhoMangTenMe', score: 96 },
+    { text: 'TinhCamGiaDinh', score: 92 },
+    { text: 'MeYeu', score: 88 },
+    { text: 'Reels', score: 92 },
+    { text: 'Trending', score: 88 },
+    { text: 'ViralReels', score: 84 },
+    { text: 'GiaDinh', score: 80 }
+  ] : [
+    { text: cleanBase, score: 96 },
+    { text: cleanBase + '2024', score: 90 },
+    { text: 'Reels', score: 95 },
+    { text: 'Trending', score: 90 },
+    { text: 'ViralReels', score: 88 },
+    { text: 'FacebookReels', score: 85 }
+  ];
+
+  const tags = isFamilyTheme ? [
+    { text: 'noi nho mang ten me', score: 95 },
+    { text: 'tinh cam gia dinh', score: 90 },
+    { text: 'reels gia dinh', score: 85 },
+    { text: 'bai hat ve me', score: 80 },
+    { text: 'ky uc tuoi tho', score: 75 }
+  ] : [
+    { text: `${baseTag}`, score: 95 },
+    { text: `${baseTag} reels`, score: 90 },
+    { text: `highlight ${baseTag}`, score: 85 },
+    { text: `${baseTag} moi nhat`, score: 80 },
+    { text: `video ${baseTag}`, score: 75 }
+  ];
+
+  return {
+    primary_keyword: isFamilyTheme ? 'nơi nhỏ mang tên mẹ' : baseTag,
+    search_intent: 'VIRAL / ENTERTAINMENT',
+    titles,
+    description: '', // Facebook Reels không cần mô tả dài
+    hashtags,
+    tags,
+    keywords: isFamilyTheme ? ['nơi nhỏ mang tên mẹ', 'tình cảm gia đình', 'mẹ'] : [baseTag],
+    video_summary: {
+      category: parsedInfo.category,
+      summary: scriptSummary ? `Thước phim: ${scriptSummary}` : parsedInfo.summary,
+      core_focus: parsedInfo.coreFocus
+    }
+  };
+}
+
+// ─── Rule-based Fallback cho YouTube ─────────────────────────────────────────
 function ruleBased(filename, lang, contextHint = '', manualCategory = '') {
   const parsedInfo = parseVietnameseTitle(filename);
   if (manualCategory) parsedInfo.category = manualCategory;

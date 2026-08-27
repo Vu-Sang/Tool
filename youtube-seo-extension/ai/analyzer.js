@@ -5,24 +5,24 @@ const AIAnalyzer = (() => {
   'use strict';
 
   // ─── Main analyze function ─────────────────────────────────────────────────
-  async function analyze({ filename, contextHint, manualDesc, isRefresh, tone } = {}) {
+  async function analyze({ filename, contextHint, manualDesc, manualCategory, isRefresh, tone, platform = 'youtube' } = {}) {
     return new Promise((resolve) => {
       try {
         chrome.runtime.sendMessage(
-          { type: 'ANALYZE_VIDEO', filename, contextHint, manualDesc, isRefresh, tone },
+          { type: 'ANALYZE_VIDEO', filename, contextHint, manualDesc, manualCategory, isRefresh, tone, platform },
           (response) => {
             if (chrome.runtime.lastError) {
               console.warn('[Analyzer] sendMessage error:', chrome.runtime.lastError.message);
               // Fallback rule-based nếu không kết nối được service worker
               const lang = document.documentElement.lang?.startsWith('vi') ? 'vi' : 'vi';
-              resolve({ ok: true, data: ruleBased(filename, lang), source: 'rule-based (offline)' });
+              resolve({ ok: true, data: ruleBased(filename, lang, platform), source: 'rule-based (offline)' });
               return;
             }
 
             if (!response) {
               console.warn('[Analyzer] No response from service worker, falling back to rule-based');
               const lang = 'vi';
-              resolve({ ok: true, data: ruleBased(filename, lang), source: 'rule-based (no-response)' });
+              resolve({ ok: true, data: ruleBased(filename, lang, platform), source: 'rule-based (no-response)' });
               return;
             }
 
@@ -30,7 +30,7 @@ const AIAnalyzer = (() => {
             if (response.error) {
               console.warn('[Analyzer] Service worker error:', response.error);
               const lang = 'vi';
-              resolve({ ok: true, data: response.suggestions || ruleBased(filename, lang), source: 'rule-based (sw-error)', error: response.error });
+              resolve({ ok: true, data: response.suggestions || ruleBased(filename, lang, platform), source: 'rule-based (sw-error)', error: response.error });
               return;
             }
 
@@ -48,8 +48,8 @@ const AIAnalyzer = (() => {
     });
   }
 
-    // ─── Rule-based fallback (Tuân thủ Rulebook v1.0) ─────────────────────────
-  function ruleBased(filename, lang) {
+  // ─── Rule-based fallback ───────────────────────────────────────────────────
+  function ruleBased(filename, lang, platform = 'youtube') {
     const rawName = (filename || 'Video').replace(/\.[^/.]+$/, '').replace(/[_\-]+/g, ' ').trim() || 'Video';
     const lower = rawName.toLowerCase();
     const isFamilyTheme = lower.includes('me') || lower.includes('nho') || lower.includes('gia dinh') || lower.includes('family') || lower.includes('que') || lower.includes('nha') || lower.includes('tinh cam') || lower.includes('tam su');
@@ -72,9 +72,9 @@ const AIAnalyzer = (() => {
       { text: `Tổng Hợp ${displayTitle} Mới Nhất | Cập Nhật Chi Tiết`, score: 75, reason: 'Nhấn mạnh Entity & Chủ đề' }
     ];
 
-    const description = isFamilyTheme
+    const description = (platform === 'facebook') ? '' : (isFamilyTheme
       ? `Nội dung: Thông điệp lắng đọng về tình cảm gia đình, hình ảnh người Mẹ thân thương và góc nhỏ quê hương đong đầy ký ức tuổi thơ.\n\nHãy bấm Like, Chia sẻ và Đăng ký kênh để ủng hộ mình và theo dõi các video tiếp theo nhé!`
-      : `Nội dung: Theo dõi toàn bộ nội dung chi tiết và những màn thể hiện ấn tượng nhất về ${displayTitle}.\n\nHãy bấm Like, Chia sẻ và Đăng ký kênh để ủng hộ mình và không bỏ lỡ những video tiếp theo nhé!`;
+      : `Nội dung: Theo dõi toàn bộ nội dung chi tiết và những màn thể hiện ấn tượng nhất về ${displayTitle}.\n\nHãy bấm Like, Chia sẻ và Đăng ký kênh để ủng hộ mình và không bỏ lỡ những video tiếp theo nhé!`);
 
     const hashtags = isFamilyTheme ? [
       { text: 'NoiNhoMangTenMe', score: 96 },
@@ -85,7 +85,9 @@ const AIAnalyzer = (() => {
       { text: 'AmNhacGiaDinh', score: 76 }
     ] : [
       { text: displayTitle.replace(/\s+/g,''), score: 95 },
-      { text: displayTitle.replace(/\s+/g,'') + '2024', score: 90 }
+      { text: displayTitle.replace(/\s+/g,'') + '2024', score: 90 },
+      { text: 'Reels', score: 88 },
+      { text: 'Trending', score: 85 }
     ];
 
     const tags = isFamilyTheme ? [
@@ -95,7 +97,8 @@ const AIAnalyzer = (() => {
       { text: 'ky uc tuoi tho', score: 80 },
       { text: 'nha la noi de ve', score: 75 }
     ] : [
-      { text: displayTitle.toLowerCase(), score: 95 }
+      { text: displayTitle.toLowerCase(), score: 95 },
+      { text: 'reels video', score: 90 }
     ];
 
     const video_summary = isFamilyTheme ? {
@@ -122,4 +125,3 @@ const AIAnalyzer = (() => {
 
   return { analyze };
 })();
-

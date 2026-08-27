@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "YouTube SEO Assistant",
-  "version": "1.0.0",
-  "description": "Tối ưu hóa SEO cho video YouTube với AI – gợi ý tiêu đề, mô tả, tags và chấm điểm SEO theo thời gian thực.",
+  "name": "Social Video SEO Assistant (YouTube & Facebook Reels)",
+  "version": "1.1.0",
+  "description": "Tối ưu hóa SEO cho video YouTube & Facebook Reels với AI – gợi ý tiêu đề, hashtag, tags và chấm điểm SEO theo thời gian thực.",
   "icons": {
     "16": "assets/icons/icon16.png",
     "48": "assets/icons/icon48.png",
@@ -17,6 +17,8 @@
   ],
   "host_permissions": [
     "https://studio.youtube.com/*",
+    "https://*.facebook.com/*",
+    "https://*.meta.com/*",
     "https://generativelanguage.googleapis.com/*"
   ],
   "background": {
@@ -28,17 +30,30 @@
       "js": ["utils/seo_scorer.js", "utils/posting_advisor.js", "ai/analyzer.js", "content/content.js"],
       "css": ["sidebar/sidebar.css"],
       "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://*.facebook.com/*",
+        "https://*.meta.com/*"
+      ],
+      "js": ["utils/fb_seo_scorer.js", "utils/posting_advisor.js", "ai/analyzer.js", "content/fb_content.js"],
+      "css": ["sidebar/fb_sidebar.css"],
+      "run_at": "document_idle"
     }
   ],
   "action": {
     "default_popup": "popup/popup.html",
-    "default_title": "YouTube SEO Assistant"
+    "default_title": "Social Video SEO Assistant"
   },
   "options_page": "options/options.html",
   "web_accessible_resources": [
     {
       "resources": ["sidebar/sidebar.html", "assets/*"],
-      "matches": ["https://studio.youtube.com/*"]
+      "matches": [
+        "https://studio.youtube.com/*",
+        "https://*.facebook.com/*",
+        "https://*.meta.com/*"
+      ]
     }
   ]
 }

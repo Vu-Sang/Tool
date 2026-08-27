@@ -1,14 +1,19 @@
 <!DOCTYPE html>
 <html lang="vi">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>YouTube SEO Assistant</title>
+  <title>SEO Assistant</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
 
     body {
-      width: 280px;
+      width: 300px;
       background: #0d0d1a;
       color: #e2e8f0;
       font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -17,8 +22,8 @@
 
     .header {
       background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-      padding: 16px;
-      border-bottom: 1px solid rgba(99,102,241,0.3);
+      padding: 14px 16px;
+      border-bottom: 1px solid rgba(99, 102, 241, 0.3);
       display: flex;
       align-items: center;
       gap: 10px;
@@ -26,7 +31,7 @@
 
     .logo-icon {
       font-size: 22px;
-      filter: drop-shadow(0 0 8px rgba(99,102,241,0.6));
+      filter: drop-shadow(0 0 8px rgba(99, 102, 241, 0.6));
     }
 
     .logo-text {
@@ -39,7 +44,7 @@
     .logo-sub {
       font-size: 10px;
       color: #818cf8;
-      font-weight: 400;
+      font-weight: 500;
     }
 
     .body {
@@ -47,10 +52,10 @@
     }
 
     .status-card {
-      background: rgba(99,102,241,0.08);
-      border: 1px solid rgba(99,102,241,0.25);
+      background: rgba(99, 102, 241, 0.08);
+      border: 1px solid rgba(99, 102, 241, 0.25);
       border-radius: 10px;
-      padding: 12px;
+      padding: 10px 12px;
       margin-bottom: 12px;
       text-align: center;
     }
@@ -67,8 +72,15 @@
     }
 
     @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.5; }
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.5;
+      }
     }
 
     .status-text {
@@ -76,10 +88,135 @@
       color: #a5b4fc;
     }
 
+    /* ── Platform Toggle Section ── */
+    .section-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #818cf8;
+      font-weight: 700;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .toggle-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .platform-info {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .platform-icon {
+      font-size: 16px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      border-radius: 6px;
+    }
+
+    .icon-yt {
+      background: rgba(239, 68, 68, 0.18);
+      color: #f87171;
+    }
+
+    .icon-fb {
+      background: rgba(59, 130, 246, 0.18);
+      color: #60a5fa;
+    }
+
+    .platform-name {
+      font-size: 12px;
+      font-weight: 600;
+      color: #f1f5f9;
+    }
+
+    .platform-sub {
+      font-size: 10px;
+      color: #64748b;
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 36px;
+      height: 20px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: #334155;
+      transition: 0.25s;
+      border-radius: 20px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 14px;
+      width: 14px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: 0.25s;
+      border-radius: 50%;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+    }
+
+    input:checked+.slider {
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    }
+
+    input:checked+.slider:before {
+      transform: translateX(16px);
+    }
+
+    /* Quick Launch Buttons */
+    .btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
     .btn {
-      display: block;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
       width: 100%;
-      padding: 10px 14px;
+      padding: 9px 12px;
       border: none;
       border-radius: 8px;
       font-size: 12px;
@@ -87,35 +224,45 @@
       cursor: pointer;
       text-align: center;
       text-decoration: none;
-      margin-bottom: 8px;
       transition: all 0.2s ease;
     }
 
-    .btn-primary {
-      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+    .btn-yt {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
       color: white;
-      box-shadow: 0 4px 12px rgba(99,102,241,0.3);
+      box-shadow: 0 2px 8px rgba(239, 68, 68, 0.25);
     }
 
-    .btn-primary:hover {
+    .btn-yt:hover {
       transform: translateY(-1px);
-      box-shadow: 0 6px 16px rgba(99,102,241,0.5);
+      box-shadow: 0 4px 12px rgba(239, 68, 68, 0.4);
+    }
+
+    .btn-fb {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: white;
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+    }
+
+    .btn-fb:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
     }
 
     .btn-secondary {
-      background: rgba(255,255,255,0.06);
+      background: rgba(255, 255, 255, 0.05);
       color: #a5b4fc;
-      border: 1px solid rgba(99,102,241,0.3);
+      border: 1px solid rgba(99, 102, 241, 0.3);
     }
 
     .btn-secondary:hover {
-      background: rgba(99,102,241,0.15);
+      background: rgba(99, 102, 241, 0.15);
     }
 
     .divider {
       border: none;
-      border-top: 1px solid rgba(255,255,255,0.07);
-      margin: 12px 0;
+      border-top: 1px solid rgba(255, 255, 255, 0.07);
+      margin: 10px 0;
     }
 
     .info-row {
@@ -139,24 +286,34 @@
       font-weight: 700;
     }
 
-    .api-ok   { background: rgba(16,185,129,0.15); color: #10b981; border: 1px solid rgba(16,185,129,0.3); }
-    .api-none { background: rgba(239,68,68,0.15);  color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+    .api-ok {
+      background: rgba(16, 185, 129, 0.15);
+      color: #10b981;
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .api-none {
+      background: rgba(239, 68, 68, 0.15);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
 
     .footer {
-      padding: 10px 14px;
+      padding: 8px 14px;
       text-align: center;
       font-size: 10px;
-      color: #374151;
-      border-top: 1px solid rgba(255,255,255,0.05);
+      color: #475569;
+      border-top: 1px solid rgba(255, 255, 255, 0.05);
     }
   </style>
 </head>
+
 <body>
   <div class="header">
     <span class="logo-icon">⚡</span>
     <div>
       <div class="logo-text">SEO Assistant</div>
-      <div class="logo-sub">YouTube Studio Tool</div>
+      <div class="logo-sub">YouTube & Facebook Reels</div>
     </div>
   </div>
 
@@ -164,6 +321,40 @@
     <div class="status-card">
       <span class="status-dot"></span>
       <span class="status-text" id="status-text">Đang kiểm tra trạng thái...</span>
+    </div>
+
+    <!-- Toggle Bật/Tắt từng nền tảng -->
+    <div class="section-title">🌐 Nền tảng hoạt động</div>
+    <div class="toggle-card">
+      <!-- YouTube Toggle -->
+      <div class="toggle-row">
+        <div class="platform-info">
+          <span class="platform-icon icon-yt">▶</span>
+          <div>
+            <div class="platform-name">YouTube Studio</div>
+            <div class="platform-sub">Tối ưu Video & Shorts</div>
+          </div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-youtube" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <!-- Facebook Toggle -->
+      <div class="toggle-row">
+        <div class="platform-info">
+          <span class="platform-icon icon-fb">f</span>
+          <div>
+            <div class="platform-name">Facebook Reels</div>
+            <div class="platform-sub">Tạo thước phim</div>
+          </div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-facebook" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
     </div>
 
     <div class="info-row">
@@ -177,16 +368,22 @@
 
     <hr class="divider" />
 
-    <a href="https://studio.youtube.com" target="_blank" class="btn btn-primary">
-      🎬 Mở YouTube Studio
-    </a>
-    <button class="btn btn-secondary" id="btn-options">
-      ⚙️ Cài đặt API Key
-    </button>
+    <div class="btn-group">
+      <a href="https://studio.youtube.com" target="_blank" class="btn btn-yt">
+        🎬 Mở YouTube Studio
+      </a>
+      <button class="btn btn-fb" id="btn-fb">
+        📱 Mở Facebook
+      </button>
+      <button class="btn btn-secondary" id="btn-options">
+        ⚙️ Cài đặt API Key
+      </button>
+    </div>
   </div>
 
-  <div class="footer">YouTube SEO Assistant v1.0</div>
+  <div class="footer">Social Video SEO Assistant v1.1</div>
 
   <script src="popup.js"></script>
 </body>
+
 </html>

@@ -370,6 +370,11 @@
 
         <!-- Tab: Score detail -->
         <div class="seo-tab-content" id="tab-score">
+          <div id="priority-fixes-section" style="display:none; margin-bottom: 12px; padding: 10px; background: rgba(0,0,0,0.4); border-radius: 8px; border: 1px dashed var(--seo-border);">
+            <div style="font-size: 11px; font-weight: 600; color: #f87171; margin-bottom: 8px; text-transform: uppercase;">🚨 Đề xuất sửa lỗi ưu tiên (Rulebook)</div>
+            <div id="checklist-priority-fixes" class="checklist"></div>
+          </div>
+          
           <div class="score-subsection-label">📝 Tiêu đề (Tối đa 35đ)</div>
           <div id="checklist-title" class="checklist"></div>
           <div class="score-subsection-label">📋 Mô tả (Tối đa 30đ)</div>
@@ -1304,6 +1309,24 @@
     // ── Tóm tắt AI Clip ───────────────────────────────────────────────────────
     renderClipSummary(data);
 
+    // ── Lưu phiên AI gần nhất để chia sẻ sang Facebook Reels (Cross-Platform Cache) ──
+    try {
+      const sessionToShare = {
+        filename: state.filename || '',
+        titles: data.titles || [],
+        hashtags: data.hashtags || [],
+        tags: data.tags || [],
+        video_summary: data.video_summary || null,
+        videoScript: state.videoScript || '',
+        category: getSelectedCategory(),
+        tone: document.getElementById('seo-tone-select')?.value || '',
+        timestamp: Date.now(),
+        sourcePlatform: 'youtube'
+      };
+      chrome.storage.local.set({ latest_ai_session: sessionToShare });
+      console.log('[SEO Assistant] Đã lưu latest_ai_session sang cache để đồng bộ sang Facebook Reels');
+    } catch (_) {}
+
     updateScores();
   }
 
@@ -1573,6 +1596,23 @@
     renderChecklist('checklist-title', scores.title.details);
     renderChecklist('checklist-desc',  scores.description.details);
     renderChecklist('checklist-tags',  scores.tags.details);
+
+    // Priority Fixes
+    const pfSection = document.getElementById('priority-fixes-section');
+    if (pfSection && scores.priorityFixes && scores.priorityFixes.length > 0) {
+      pfSection.style.display = 'block';
+      const pfEl = document.getElementById('checklist-priority-fixes');
+      if (pfEl) {
+        pfEl.innerHTML = scores.priorityFixes.map(f => `
+          <div class="check-item neutral" style="align-items: flex-start; padding: 6px 8px;">
+            <span class="check-icon" style="margin-top:2px;">${f.level}</span>
+            <div class="check-label" style="font-weight: 500; color: #e2e8f0; line-height: 1.4;">${f.label}</div>
+          </div>
+        `).join('');
+      }
+    } else if (pfSection) {
+      pfSection.style.display = 'none';
+    }
   }
 
   function setRing(id, percent, circ = RING_CIRC) {
@@ -1761,7 +1801,24 @@
     return false;
   }
 
+  let _enabledYoutube = true;
+  chrome.storage.sync.get(['enableYoutube'], (res) => {
+    if (res && res.enableYoutube !== undefined) _enabledYoutube = res.enableYoutube;
+  });
+
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'sync' && changes.enableYoutube !== undefined) {
+      _enabledYoutube = changes.enableYoutube.newValue !== false;
+      if (!_enabledYoutube && state.panelInjected) {
+        document.getElementById('yt-seo-left-panel')?.remove();
+        state.panelInjected = false;
+      }
+    }
+  });
+
   setInterval(() => {
+    if (!_enabledYoutube) return;
+
     const active = isUploadFlowActive();
 
     if (active) {
